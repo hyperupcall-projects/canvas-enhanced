@@ -96,7 +96,7 @@ chrome.runtime.onInstalled.addListener(function () {
 			tab_icons: false,
 			todo_hide_feedback: false,
 			todo_full_height: true,
-			todo_progress_rings: 'rings',
+			todo_progress_rings: true,
 			todo_confetti: true,
 			todo_show_scores: false,
 			device_dark: true,
@@ -175,9 +175,12 @@ chrome.runtime.onInstalled.addListener(function () {
 		chrome.storage.sync.get(null, async (sync) => {
 			let newSyncOptions = { update_msg: updateMsg }
 			let newLocalOptions = {}
-			// Retired single-bar progress modes now use per-course lines.
-			if (['line', 'combined', 'segmented'].includes(sync.todo_progress_rings)) {
-				newSyncOptions.todo_progress_rings = 'lines'
+			// Normalize the former string modes to the new enabled/disabled boolean.
+			if (
+				sync.todo_progress_rings !== undefined &&
+				typeof sync.todo_progress_rings !== 'boolean'
+			) {
+				newSyncOptions.todo_progress_rings = sync.todo_progress_rings !== 'none'
 			}
 			// Preserve the former emphasis toggle as independent font sizes.
 			if (sync.emphasize_course_name === true) {

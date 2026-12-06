@@ -1034,15 +1034,15 @@ function applyOptionsChanges(changes) {
 				}
 				break
 			case 'todo_progress_rings': {
-				// toggle progress rings immediately
+				// Update the progress display immediately
 				const placeholder = document.getElementById('better-todo-progress-placeholder')
 				if (!placeholder) break
-				if (progressRingsEnabled()) {
+				if (todoProgressEnabled()) {
 					if (typeof assignments?.then === 'function') {
 						assignments.then((data) => {
 							const courseId = getCurrentCourseId()
 							const scopedData = getTodoScopedData(data, courseId)
-							renderProgressRings(placeholder, scopedData)
+							renderTodoProgress(placeholder, scopedData)
 						})
 					}
 				} else {
@@ -1668,27 +1668,11 @@ function formatTimeForInput(date) {
 	return `${hours}:${minutes}`
 }
 
-/* Progress display mode, stored in options.todo_progress_rings.
-   Modes: "none", "rings", "rainbow", "lines".
-   Legacy booleans normalize: true/undefined -> rings, false -> none. */
-function getProgressRingMode() {
-	const v = options.todo_progress_rings
-	if (v === false) return 'none'
-	if (v === true || v === undefined || v === null) return 'rings'
-	const allowed = ['none', 'rings', 'rainbow', 'lines']
-	if (allowed.includes(v)) return v
-	// migrate unreleased string values from the prior experimental set
-	if (v === 'per_course') return 'rings'
-	// Retired single-bar modes now use the per-course lines display.
-	if (v === 'line' || v === 'combined' || v === 'segmented') return 'lines'
-	return 'rings'
+function todoProgressEnabled() {
+	return options.todo_progress_rings === true
 }
 
-function progressRingsEnabled() {
-	return getProgressRingMode() !== 'none'
-}
-
-function courseRingColor(courseId, idx) {
+function courseProgressColor(courseId, idx) {
 	return (
 		options.custom_cards_3?.[String(courseId)]?.color ||
 		options.custom_cards_3?.[courseId]?.color ||
@@ -1696,7 +1680,7 @@ function courseRingColor(courseId, idx) {
 	)
 }
 
-function courseRingLabel(courseId) {
+function courseProgressLabel(courseId) {
 	if (String(courseId) === 'personal') return 'Personal tasks'
 	if (options.hide_personal_details === true) return fakeCourseLabel(courseId)
 	const card =
@@ -1745,7 +1729,7 @@ function getTodoScopedData(data, courseId) {
 
 // Returns a Map of courseId (string) -> dashboard position index, read from
 // the live dashboard card DOM order. Empty when not on the dashboard. Used
-// to order the progress display the same way the user ordered their cards.
+// to order progress rows the same way the user ordered their cards.
 function getDashboardCourseOrder() {
 	const order = new Map()
 	document.querySelectorAll('.ic-DashboardCard').forEach((card, idx) => {
@@ -1755,378 +1739,8 @@ function getDashboardCourseOrder() {
 	return order
 }
 
-// Keep the centered % / count text clear of the progress graphics (the rings'
-// center hole and the rainbow's bowl). The text block is measured after each
-// render; if it would cross into the strokes its fonts are scaled down, and
-// when the hole is really tight the count line is dropped before the % is
-// allowed to shrink below readable size. Font sizes reset to the defaults on
-// every render so the text grows back when there is room again.
-// `neededRadius(hw, hh)` returns the distance from the hole's center to the
-// farthest text corner; the text fits when that is <= availableRadius.
-function fitProgressOverlayText(overlay, neededRadius, availableRadius) {
-	const textWrap = overlay?.firstElementChild
-	const pct = overlay?.querySelector('.canvasrefined-progress-percent')
-	const cnt = overlay?.querySelector('.canvasrefined-progress-count')
-	if (!textWrap || !pct || !cnt || textWrap === pct || textWrap === cnt) return
-	// Undo any shrink applied by a previous render before measuring (these
-	// are the default sizes the overlays are created with).
-	pct.style.fontSize = '20px'
-	cnt.style.fontSize = '12px'
-	cnt.style.display = ''
-	if (!availableRadius || availableRadius <= 0) return
-	let w = textWrap.offsetWidth
-	let h = textWrap.offsetHeight
-	if (!w || !h) return
-	let needed = neededRadius(w / 2, h / 2)
-	if (needed <= availableRadius) return
-	let scale = availableRadius / needed
-	if (20 * scale < 11) {
-		// Too tight for both lines: drop the count and re-fit the % alone.
-		cnt.style.display = 'none'
-		w = textWrap.offsetWidth
-		h = textWrap.offsetHeight
-		needed = neededRadius(w / 2, h / 2)
-		if (needed <= availableRadius) return
-		scale = availableRadius / needed
-	}
-	pct.style.fontSize = `${Math.max(10, Math.round(20 * scale))}px`
-	if (cnt.style.display !== 'none')
-		cnt.style.fontSize = `${Math.max(9, Math.round(12 * scale))}px`
-	// Final safety: if the readable-size floors above still don't fit, drop
-	// the count line so the % is guaranteed to clear the strokes.
-	if (
-		neededRadius(textWrap.offsetWidth / 2, textWrap.offsetHeight / 2) > availableRadius
-	) {
-		cnt.style.display = 'none'
-	}
-}
-
-// Mode "rings": concentric rings, one per course, each filled by completion.
-function renderProgressRingsMode(wrapper, shown, totalAll, completedAll, percent) {
-	const containerWidth = wrapper.clientWidth || 240
-	const size = Math.min(280, Math.floor(containerWidth * 0.99))
-	const cx = size / 2
-	const cy = size / 2
-	const padding = 2
-	const outerRadius = Math.floor(size / 2 - padding)
-
-	let svg = wrapper.querySelector('svg.canvasrefined-progress-svg')
-	if (!svg) {
-		svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-		svg.setAttribute('class', 'canvasrefined-progress-svg')
-		svg.style.display = 'block'
-		wrapper.appendChild(svg)
-	}
-	svg.setAttribute('width', String(size))
-	svg.setAttribute('height', String(size))
-	svg.setAttribute('viewBox', `0 0 ${size} ${size}`)
-
-	let overlay = wrapper.querySelector('.canvasrefined-progress-overlay')
-	if (!overlay) {
-		overlay = document.createElement('div')
-		overlay.className = 'canvasrefined-progress-overlay'
-		overlay.style.cssText =
-			'position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;'
-		const textWrap = document.createElement('div')
-		textWrap.style.cssText = 'text-align:center;color:var(--bctext-0);'
-		textWrap.innerHTML = `<div class='canvasrefined-progress-percent' style='font-weight:700;font-size:20px;line-height:1;'></div><div class='canvasrefined-progress-count' style='font-size:12px;margin-top:4px;'></div>`
-		overlay.appendChild(textWrap)
-		wrapper.appendChild(overlay)
-	}
-	overlay.querySelector('.canvasrefined-progress-percent').textContent = `${percent}%`
-	overlay.querySelector('.canvasrefined-progress-count').textContent =
-		`${completedAll}/${totalAll} done`
-
-	const stroke = 8
-	const gap = 4
-	const decrement = stroke + gap
-	const ringCount = shown.length
-	const startRadius = outerRadius - stroke / 2
-	// Keep the center hole big enough for the % / count text so the numbers
-	// never sit on top of the ring strokes (fitProgressOverlayText shrinks the
-	// text as a safety net for unusually wide labels).
-	const minCenterRadius = 44
-	const requiredSpace = (ringCount - 1) * decrement + stroke / 2 + minCenterRadius
-	let adjustFactor = 1
-	if (requiredSpace > startRadius) {
-		adjustFactor =
-			(startRadius - minCenterRadius - stroke / 2) /
-			Math.max(1, (ringCount - 1) * decrement)
-	}
-
-	let innerEdge = startRadius - stroke / 2
-	shown.forEach((entry, idx) => {
-		const radius = startRadius - idx * Math.max(1, Math.floor(decrement * adjustFactor))
-		if (radius <= 0) return
-		innerEdge = Math.min(innerEdge, radius - stroke / 2)
-		const circumference = 2 * Math.PI * radius
-		const prog = entry.total === 0 ? 0 : entry.completed / entry.total
-		const color = courseRingColor(entry.courseId, idx)
-
-		let bg = svg.querySelector(`circle[data-idx='${idx}'][data-role='bg']`)
-		if (!bg) {
-			bg = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-			bg.setAttribute('data-idx', String(idx))
-			bg.setAttribute('data-role', 'bg')
-			bg.classList.add('canvasrefined-ring-bg')
-			svg.appendChild(bg)
-		}
-		bg.setAttribute('cx', String(cx))
-		bg.setAttribute('cy', String(cy))
-		bg.setAttribute('r', String(radius))
-		bg.setAttribute('stroke', color)
-		bg.setAttribute('stroke-opacity', '0.25')
-		bg.setAttribute('stroke-width', String(stroke))
-		bg.setAttribute('fill', 'none')
-		bg.removeAttribute('stroke-dasharray')
-		bg.removeAttribute('stroke-dashoffset')
-		bg.removeAttribute('transform')
-
-		let fg = svg.querySelector(`circle[data-idx='${idx}'][data-role='fg']`)
-		const dasharrayVal = circumference.toFixed(3)
-		const target = (circumference * (1 - prog)).toFixed(3)
-		if (!fg) {
-			fg = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-			fg.setAttribute('data-idx', String(idx))
-			fg.setAttribute('data-role', 'fg')
-			fg.classList.add('canvasrefined-progress-ring')
-			fg.setAttribute('stroke-linecap', 'round')
-			fg.setAttribute('transform', `rotate(-90 ${cx} ${cy})`)
-			fg.setAttribute('stroke-dasharray', dasharrayVal)
-			fg.setAttribute('stroke-dashoffset', dasharrayVal) // start empty
-			fg.style.transition =
-				'stroke-dashoffset .8s cubic-bezier(.2,.9,.2,1), opacity .3s ease'
-			svg.appendChild(fg)
-		}
-		fg.setAttribute('cx', String(cx))
-		fg.setAttribute('cy', String(cy))
-		fg.setAttribute('r', String(radius))
-		fg.setAttribute('stroke', color)
-		fg.setAttribute('stroke-width', String(stroke))
-		fg.setAttribute('fill', 'none')
-		fg.setAttribute('stroke-dasharray', dasharrayVal)
-		const dim = progressFilterDim(entry.courseId)
-		bg.style.transition = 'opacity .3s ease'
-		bg.style.opacity = dim ? '0.25' : ''
-		fg.style.opacity = dim ? '0.3' : ''
-		fg.setAttribute('stroke-dashoffset', target)
-		// transparent hit band on top so the whole ring is easy to click;
-		// width tracks the ring spacing so adjacent bands don't overlap.
-		const step = Math.max(1, Math.floor(decrement * adjustFactor))
-		let hit = svg.querySelector(`circle[data-idx='${idx}'][data-role='hit']`)
-		if (!hit) {
-			hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
-			hit.setAttribute('data-idx', String(idx))
-			hit.setAttribute('data-role', 'hit')
-			hit.setAttribute('fill', 'none')
-			hit.setAttribute('stroke', 'transparent')
-			hit.setAttribute('pointer-events', 'stroke')
-			svg.appendChild(hit)
-		}
-		hit.setAttribute('cx', String(cx))
-		hit.setAttribute('cy', String(cy))
-		hit.setAttribute('r', String(radius))
-		hit.setAttribute('stroke-width', String(Math.max(stroke, step)))
-		attachProgressFilterClick(hit, entry.courseId)
-		hit.onmouseenter = () => {
-			bg.style.opacity = '0.8'
-			fg.style.opacity = '0.8'
-		}
-		hit.onmouseleave = () => {
-			const d = progressFilterDim(entry.courseId)
-			bg.style.opacity = d ? '0.25' : ''
-			fg.style.opacity = d ? '0.3' : ''
-		}
-	})
-
-	// Shrink the % / count text if it would reach the innermost ring.
-	fitProgressOverlayText(
-		overlay,
-		(hw, hh) => Math.hypot(hw, hh),
-		Math.max(0, innerEdge - 2),
-	)
-
-	const maxIdx = shown.length - 1
-	svg.querySelectorAll('circle').forEach((c) => {
-		const idx = parseInt(c.getAttribute('data-idx'))
-		if (Number.isNaN(idx) || idx > maxIdx) c.remove()
-	})
-}
-
-// Mode "rainbow": like "rings" (one arc per class) but condensed into a top
-// half-circle and colored with a rainbow palette instead of course colors.
-function renderProgressRainbow(wrapper, shown, totalAll, completedAll, percent) {
-	const containerWidth = wrapper.clientWidth || 240
-	const size = Math.min(280, Math.floor(containerWidth * 0.99))
-	const cx = size / 2
-	const stroke = 8
-	const gap = 4
-	const decrement = stroke + gap
-	const ringCount = shown.length
-	const pad = 2
-	const outerRadius = Math.max(20, Math.floor(size / 2) - stroke / 2 - pad)
-	// diameter line; arcs bulge UPWARD from here (into y < baseY)
-	const baseY = outerRadius + stroke / 2 + pad
-	const svgHeight = Math.ceil(baseY + stroke / 2 + 2)
-
-	let svg = wrapper.querySelector('svg.canvasrefined-progress-svg')
-	if (!svg) {
-		svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-		svg.setAttribute('class', 'canvasrefined-progress-svg')
-		svg.style.display = 'block'
-		wrapper.appendChild(svg)
-	}
-	svg.setAttribute('width', String(size))
-	svg.setAttribute('height', String(svgHeight))
-	svg.setAttribute('viewBox', `0 0 ${size} ${svgHeight}`)
-
-	// shrink spacing if too many classes would overflow the inner radius;
-	// keep the inner bowl big enough for the % / count text so the numbers
-	// never sit on top of the arcs (fitProgressOverlayText shrinks the text
-	// as a safety net for unusually wide labels).
-	const minInnerRadius = 56
-	const requiredSpace = (ringCount - 1) * decrement
-	let adjustFactor = 1
-	if (requiredSpace > outerRadius - minInnerRadius) {
-		adjustFactor =
-			(outerRadius - minInnerRadius) / Math.max(1, (ringCount - 1) * decrement)
-	}
-
-	shown.forEach((entry, idx) => {
-		const radius = outerRadius - idx * Math.max(1, Math.floor(decrement * adjustFactor))
-		if (radius <= 0) return
-		// sweep-flag 1 => arc bulges UPWARD (top semicircle), drawn left -> right
-		const arcPath = `M ${cx - radius} ${baseY} A ${radius} ${radius} 0 0 1 ${cx + radius} ${baseY}`
-		const prog = entry.total === 0 ? 0 : entry.completed / entry.total
-		const color = courseRingColor(entry.courseId, idx)
-
-		// track: full semicircle, faded class color
-		let track = svg.querySelector(`path[data-idx='${idx}'][data-role='bg']`)
-		if (!track) {
-			track = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-			track.setAttribute('data-idx', String(idx))
-			track.setAttribute('data-role', 'bg')
-			track.setAttribute('fill', 'none')
-			track.setAttribute('stroke-linecap', 'round')
-			svg.appendChild(track)
-		}
-		track.setAttribute('d', arcPath)
-		track.setAttribute('stroke', color)
-		track.setAttribute('stroke-opacity', '0.25')
-		track.setAttribute('stroke-width', String(stroke))
-		track.removeAttribute('stroke-dasharray')
-		track.removeAttribute('stroke-dashoffset')
-
-		// progress arc: completed portion drawn from the left, via pathLength=100
-		let progArc = svg.querySelector(`path[data-idx='${idx}'][data-role='fg']`)
-		const targetOff = (100 * (1 - prog)).toFixed(3)
-		if (!progArc) {
-			progArc = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-			progArc.setAttribute('data-idx', String(idx))
-			progArc.setAttribute('data-role', 'fg')
-			progArc.setAttribute('fill', 'none')
-			progArc.setAttribute('stroke-linecap', 'round')
-			progArc.setAttribute('pathLength', '100')
-			progArc.setAttribute('stroke-dasharray', '100 100')
-			progArc.setAttribute('stroke-dashoffset', '100') // start empty
-			progArc.style.transition =
-				'stroke-dashoffset .8s cubic-bezier(.2,.9,.2,1), opacity .3s ease'
-			svg.appendChild(progArc)
-		}
-		progArc.setAttribute('d', arcPath)
-		progArc.setAttribute('stroke', color)
-		progArc.setAttribute('stroke-width', String(stroke))
-		progArc.setAttribute('stroke-dasharray', '100 100')
-		const dim = progressFilterDim(entry.courseId)
-		track.style.transition = 'opacity .3s ease'
-		track.style.opacity = dim ? '0.25' : ''
-		progArc.style.opacity = dim ? '0.3' : ''
-		progArc.setAttribute('stroke-dashoffset', targetOff)
-		// transparent hit arc on top so the whole arc is easy to click.
-		let hit = svg.querySelector(`path[data-idx='${idx}'][data-role='hit']`)
-		if (!hit) {
-			hit = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-			hit.setAttribute('data-idx', String(idx))
-			hit.setAttribute('data-role', 'hit')
-			hit.setAttribute('fill', 'none')
-			hit.setAttribute('stroke', 'transparent')
-			hit.setAttribute('stroke-linecap', 'round')
-			hit.setAttribute('pointer-events', 'stroke')
-			svg.appendChild(hit)
-		}
-		hit.setAttribute('d', arcPath)
-		hit.setAttribute('stroke-width', String(stroke + 6))
-		attachProgressFilterClick(hit, entry.courseId)
-		hit.onmouseenter = () => {
-			track.style.opacity = '0.8'
-			progArc.style.opacity = '0.8'
-		}
-		hit.onmouseleave = () => {
-			const d = progressFilterDim(entry.courseId)
-			track.style.opacity = d ? '0.25' : ''
-			progArc.style.opacity = d ? '0.3' : ''
-		}
-	})
-
-	// drop arcs for classes no longer shown
-	const maxIdx = shown.length - 1
-	svg.querySelectorAll('path').forEach((p) => {
-		const idx = parseInt(p.getAttribute('data-idx'))
-		if (Number.isNaN(idx) || idx > maxIdx) p.remove()
-	})
-
-	// Overlay the percent/count text INSIDE the rainbow's semicircle hole
-	// (the empty bowl bounded by the INNERMOST arc) instead of beneath it or
-	// up among the arcs. The SVG is centered in the wrapper, so an absolutely-
-	// positioned overlay covering the wrapper with flex centering aligns the
-	// text to the SVG's horizontal center. Vertically we target the centroid of
-	// the innermost semicircle (a touch above the diameter line) so the text
-	// sits in the arc-free pocket near the bottom rather than near the apexes
-	// of the inner arcs, where it would overlap the rainbow strokes.
-	const step = Math.max(1, Math.floor(decrement * adjustFactor))
-	const innerRadius =
-		ringCount > 0 ? Math.max(1, outerRadius - (ringCount - 1) * step) : outerRadius
-	const holeCenterY = baseY - (4 * innerRadius) / (3 * Math.PI) + 6
-	const nudge = Math.round(holeCenterY - svgHeight / 2)
-	let overlay = wrapper.querySelector('.canvasrefined-progress-overlay')
-	if (!overlay) {
-		overlay = document.createElement('div')
-		overlay.className = 'canvasrefined-progress-overlay'
-		overlay.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;transform:translateY(${nudge}px);`
-		// Same textWrap structure as rings mode so fitProgressOverlayText
-		// measures the whole percent+count block, not just one line.
-		const textWrap = document.createElement('div')
-		textWrap.style.cssText = 'text-align:center;color:var(--bctext-0);'
-		textWrap.innerHTML = `<div class='canvasrefined-progress-percent' style='font-weight:700;font-size:20px;line-height:1;'></div><div class='canvasrefined-progress-count' style='font-size:12px;margin-top:3px;'></div>`
-		overlay.appendChild(textWrap)
-		wrapper.appendChild(overlay)
-	} else {
-		overlay.style.transform = `translateY(${nudge}px)`
-	}
-	overlay.querySelector('.canvasrefined-progress-percent').textContent = `${percent}%`
-	overlay.querySelector('.canvasrefined-progress-count').textContent =
-		`${completedAll}/${totalAll} done`
-
-	// Shrink the % / count text if any corner would cross the innermost arc.
-	// The text is centered at (cx, holeCenterY); the bowl is the semicircle
-	// of innerRadius around (cx, baseY), so check the farthest text corner
-	// against the bowl's inner edge.
-	const bowlRadius = Math.max(0, innerRadius - stroke / 2 - 2)
-	fitProgressOverlayText(
-		overlay,
-		(hw, hh) => {
-			const dv = Math.max(
-				Math.abs(baseY - holeCenterY + hh),
-				Math.abs(baseY - holeCenterY - hh),
-			)
-			return Math.hypot(hw, dv)
-		},
-		bowlRadius,
-	)
-}
-
-// Mode "lines": one horizontal bar per course, each with its own %.
-function renderProgressLines(wrapper, shown) {
+// Render one horizontal progress bar per course, each with its own percentage.
+function renderTodoProgressLines(wrapper, shown) {
 	let list = wrapper.querySelector('.canvasrefined-progress-lines')
 	if (!list) {
 		list = document.createElement('div')
@@ -2140,7 +1754,7 @@ function renderProgressLines(wrapper, shown) {
 	shown.forEach((entry, idx) => {
 		const prog = entry.total === 0 ? 0 : entry.completed / entry.total
 		const pct = Math.round(prog * 100)
-		const color = courseRingColor(entry.courseId, idx)
+		const color = courseProgressColor(entry.courseId, idx)
 
 		let row = list.children[idx]
 		if (!row) {
@@ -2151,7 +1765,7 @@ function renderProgressLines(wrapper, shown) {
 			list.appendChild(row)
 		}
 		const labelEl = row.querySelector('.cr-pl-label')
-		labelEl.textContent = courseRingLabel(entry.courseId)
+		labelEl.textContent = courseProgressLabel(entry.courseId)
 		labelEl.style.color = color
 		row.querySelector('.cr-pl-pct').textContent =
 			`${pct}% (${entry.completed}/${entry.total})`
@@ -2177,9 +1791,8 @@ function renderProgressLines(wrapper, shown) {
 	})
 }
 
-function renderProgressRings(container, scopedData) {
-	const mode = getProgressRingMode()
-	if (mode === 'none') {
+function renderTodoProgress(container, scopedData) {
+	if (!todoProgressEnabled()) {
 		container.innerHTML = ''
 		return
 	}
@@ -2256,31 +1869,16 @@ function renderProgressRings(container, scopedData) {
 	})
 	const shown = entries.slice(0, 6)
 
-	const totalAll = shown.reduce((s, e) => s + e.total, 0)
-	const completedAll = shown.reduce((s, e) => s + e.completed, 0)
-	const percent = totalAll === 0 ? 0 : Math.round((completedAll / totalAll) * 100)
-
-	// wrapper reused across renders; clear on mode switch so each mode rebuilds fresh DOM
+	// Reuse the wrapper as task data updates.
 	let wrapper = container.querySelector('.canvasrefined-progress-wrapper')
 	if (!wrapper) {
 		wrapper = document.createElement('div')
 		wrapper.className = 'canvasrefined-progress-wrapper'
 		wrapper.style.cssText =
-			'display:flex;flex-direction:column;align-items:center;position:relative;width:100%;box-sizing:border-box;'
+			'display:flex;flex-direction:column;position:relative;width:100%;box-sizing:border-box;'
 		container.appendChild(wrapper)
 	}
-	if (wrapper.dataset.mode !== mode) {
-		wrapper.innerHTML = ''
-		wrapper.dataset.mode = mode
-	}
-
-	if (mode === 'rings') {
-		renderProgressRingsMode(wrapper, shown, totalAll, completedAll, percent)
-	} else if (mode === 'rainbow') {
-		renderProgressRainbow(wrapper, shown, totalAll, completedAll, percent)
-	} else if (mode === 'lines') {
-		renderProgressLines(wrapper, shown)
-	}
+	renderTodoProgressLines(wrapper, shown)
 }
 
 function buildPlannerNotePayload(form) {
@@ -2886,7 +2484,7 @@ async function createTodoSections(location) {
 			document.removeEventListener('keydown', timeframeKeyHandler),
 		)
 
-		// placeholder for progress rings above the tab/filter control
+		// placeholder for progress rows above the tab/filter control
 		makeElement('div', location, {
 			id: 'better-todo-progress-placeholder',
 			style: 'display:flex;justify-content:center;margin-top:8px;',
@@ -3151,13 +2749,13 @@ async function createTodoSections(location) {
 				})
 			}
 
-			// populate progress rings placeholder (respect user toggle)
+			// populate progress placeholder (respect user toggle)
 			const progressPlaceholder = document.getElementById(
 				'better-todo-progress-placeholder',
 			)
 			if (progressPlaceholder) {
-				if (progressRingsEnabled()) {
-					renderProgressRings(progressPlaceholder, scopedData)
+				if (todoProgressEnabled()) {
+					renderTodoProgress(progressPlaceholder, scopedData)
 				} else {
 					progressPlaceholder.innerHTML = ''
 				}
@@ -3971,7 +3569,7 @@ function markAs(item, element, makeComplete) {
 	if (
 		progressPlaceholder &&
 		typeof assignments?.then === 'function' &&
-		progressRingsEnabled()
+		todoProgressEnabled()
 	) {
 		assignments.then((data) => {
 			const courseId = getCurrentCourseId()
@@ -3993,7 +3591,7 @@ function markAs(item, element, makeComplete) {
 				}
 			}
 
-			renderProgressRings(progressPlaceholder, scopedData)
+			renderTodoProgress(progressPlaceholder, scopedData)
 		})
 	}
 

@@ -228,7 +228,7 @@ const defaultOptions = {
 		tab_icons: false,
 		todo_hide_feedback: false,
 		todo_full_height: false,
-		todo_progress_rings: 'rings',
+		todo_progress_rings: true,
 		todo_timeframe: 'all',
 		todo_more_expanded: false,
 		todo_confetti: true,
@@ -317,19 +317,15 @@ function setupTodoItemsInput(initial) {
 	})
 }
 
-// Keep saved settings, imports, and exports within the supported progress modes.
-function normalizeProgressRingMode(value) {
-	if (value === false) return 'none'
-	// Retired single-bar modes now use the per-course lines display.
-	if (['line', 'combined', 'segmented'].includes(value)) return 'lines'
-	return ['none', 'rings', 'rainbow', 'lines'].includes(value) ? value : 'rings'
+// Convert legacy string modes to the enabled/disabled setting.
+function normalizeTodoProgressSetting(value) {
+	return value !== false && value !== 'none'
 }
 
 function setupProgressDisplayToggle(initial) {
 	const el = document.querySelector('#todo_progress_rings')
 	if (!el) return
-	const value = normalizeProgressRingMode(initial)
-	el.checked = value !== 'none'
+	el.checked = normalizeTodoProgressSetting(initial)
 	el.addEventListener('change', function () {
 		chrome.storage.sync.set({ todo_progress_rings: this.checked })
 	})
@@ -1291,7 +1287,7 @@ function setupExports() {
 	document.getElementById('settings-export').addEventListener('click', async () => {
 		const storage = await chrome.storage.sync.get(settingsExportKeys)
 		if (storage.todo_progress_rings !== undefined) {
-			storage.todo_progress_rings = normalizeProgressRingMode(storage.todo_progress_rings)
+			storage.todo_progress_rings = normalizeTodoProgressSetting(storage.todo_progress_rings)
 		}
 		document.getElementById('settings-export-output').value = JSON.stringify(storage)
 	})
@@ -1307,7 +1303,7 @@ async function getExport(storage, options) {
 	for (const option of options) {
 		switch (option) {
 			case 'todo_progress_rings':
-				final[option] = normalizeProgressRingMode(storage[option])
+				final[option] = normalizeTodoProgressSetting(storage[option])
 				break
 			case 'custom_cards':
 				let arr = []
@@ -2023,7 +2019,7 @@ async function importTheme(theme, source = { type: 'imported' }) {
 		const sync = await chrome.storage.sync.get('custom_cards')
 		keys.forEach((key) => {
 			if (key === 'todo_progress_rings') {
-				final[key] = normalizeProgressRingMode(theme[key])
+				final[key] = normalizeTodoProgressSetting(theme[key])
 			} else if (key === 'dark_preset') {
 				themeValues = readThemeValues(theme.dark_preset)
 				final.dark_preset = { ...themeValues }
