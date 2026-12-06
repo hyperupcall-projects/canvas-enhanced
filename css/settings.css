@@ -35,7 +35,7 @@ h2 {
 .option input {
 	display: none;
 }
-/* Knob state for every big toggle (main options AND tab pages like Debug) */
+
 .option input:nth-of-type(1).checked ~ .slider .sliderknob {
 	background-color: var(--settings-muted);
 }
@@ -178,7 +178,7 @@ a.option-container:hover {
 	font-weight: 600;
 }
 
-/* Canvas URL list — one text box per school */
+
 #custom-domain-list {
 	display: flex;
 	flex-direction: column;
@@ -523,7 +523,7 @@ h2 {
 	width: 100%;
 	margin-top: 2px;
 }
-/* Collapsible "More options" section for the Better Todo List sub-options */
+
 .todo-more-options {
 	margin-top: 7px;
 }
@@ -1281,7 +1281,7 @@ input:disabled {
 	}
 }
 
-/* Feature descriptions on hover and keyboard focus. */
+
 .options .option,
 .options .sub-option,
 .option-help-row {

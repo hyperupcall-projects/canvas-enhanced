@@ -518,7 +518,7 @@
 .canvasrefined-gpa-card p {
 	margin: 0;
 }
-/* Keep the compact GPA entry point beside the dashboard options. */
+
 .ic-Dashboard-header__actions:has(.canvasrefined-gpa-header-mount),
 .ic-Dashboard-header__actions:has(.canvasrefined-gs-header-btn) {
 	display: flex;
@@ -735,8 +735,6 @@
 	margin: 0;
 	border-radius: 3px;
 }
-/*.canvasrefined-dots-icon {display: block!important;}
-.canvasrefined-todo-actions-btn:hover {background: #f5f5f5; border:1px solid #c7cdd1;}*/
 .canvasrefined-todo-action,
 .canvasrefined-todo-action-tag {
 	padding: 4px;
@@ -958,7 +956,7 @@
 	}
 }
 
-/* Quiz safe mode banner (pre-quiz pages) */
+
 .canvasrefined-quiz-safe-banner {
 	box-sizing: border-box;
 	margin: 16px 0;
@@ -1017,7 +1015,7 @@
 	background: #ececec;
 }
 
-/* ===== Global Canvas Search ===== */
+
 /* Native global-nav search item — matches Canvas' own nav links. */
 .canvasrefined-gs-nav-item {
 	list-style: none;
@@ -1036,7 +1034,7 @@
 	font-size: 12px;
 }
 
-/* Dashboard header trigger, directly to the left of View GPA. */
+
 .canvasrefined-gs-header-btn {
 	flex: 0 0 auto;
 	margin-left: auto;
@@ -1261,28 +1259,28 @@
 }
 #grades_summary thead th:nth-child(1) {
 	width: 30%;
-} /* Name */
+}
 #grades_summary thead th:nth-child(2) {
 	width: 12%;
-} /* Due */
+}
 #grades_summary thead th:nth-child(3) {
 	width: 10%;
-} /* Submitted */
+}
 #grades_summary thead th:nth-child(4) {
 	width: 7%;
-} /* Status */
+}
 #grades_summary thead th:nth-child(5) {
 	width: 11%;
-} /* Score */
+}
 #grades_summary thead th:nth-child(6) {
 	width: 3%;
-} /* asset processors */
+}
 #grades_summary thead th:nth-child(7) {
 	width: 15%;
-} /* Details */
+}
 #grades_summary thead th:nth-child(8) {
 	width: 3%;
-} /* progress */
+}
 #grades_summary td.due,
 #grades_summary td.assignment_score,
 #grades_summary td.details {
@@ -1484,7 +1482,7 @@
 	background-color: color-mix(in srgb, var(--bclinks, #0078e7) 88%, #000) !important;
 }
 
-/* Theme-aware hover feedback for Canvas controls and extension surfaces. */
+
 :root.canvasrefined-theme-active.canvasrefined-canvas-page
 	:is(.btn, .Button, .ic-DashboardCard):not(.ic-DashboardCard__header-button):not(
 		:disabled

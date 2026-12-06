@@ -11,13 +11,12 @@ function setupNavigationListener() {
 		const next = window.location.pathname
 		if (next === current_page) return
 		current_page = next
-		// Re-run the page-scoped watchers so they evaluate against the new URL.
+
 		applyHideSequenceFooter()
 		watchSubmissionPageButton()
 		watchProfileLogoutPageButton()
 		watchGradeAnalytics()
-		// Show/hide the Better Todo sidebar for the new page (course home vs
-		// sub-page) without needing a full reload.
+
 		updateTodoSidebarVisibility()
 	}
 	for (const method of ['pushState', 'replaceState']) {
@@ -57,24 +56,20 @@ function isProfilePage() {
 	return /^\/profile(?:\/|$)/.test(current_page)
 }
 
-// The Better Todo sidebar belongs only on the main dashboard and each
-// course's homepage (/courses/<id>, optional trailing slash) — not on
-// sub-pages like assignments, modules, quizzes or the syllabus.
+
 function isTodoAllowedPage() {
 	if (current_page === '/' || current_page === '') return true
 	return /^\/courses\/\d+\/?$/.test(current_page)
 }
 
-// Show/hide an already-mounted Better Todo sidebar when the user navigates
-// client-side into or out of an allowed page (Canvas' New UI doesn't reload).
+
 function updateTodoSidebarVisibility() {
 	const list = document.getElementById('canvasrefined-todo-list')
 	if (!list) return
 	list.style.display = isTodoAllowedPage() ? '' : 'none'
 }
 
-// Quiz pages: /courses/123/quizzes/456 (pre-take/intro) and
-// /courses/123/quizzes/456/take (the actual quiz).
+
 function isQuizPage() {
 	return /^\/courses\/\d+\/quizzes\/\d+(?:\/|$)/.test(current_page)
 }
@@ -84,8 +79,7 @@ function isQuizTakePage() {
 function isQuizPreTakePage() {
 	return isQuizPage() && !isQuizTakePage()
 }
-// "Quiz safe mode" disables features that interfere with the default Canvas
-// quiz experience. Only active on quiz pages when the user has opted in.
+
 function quizSafeModeActive() {
 	return isQuizPage() && options.quiz_safe_mode === true
 }
@@ -121,7 +115,7 @@ let assignmentButtonScheduled = false
 let profileLogoutButtonObserver = null
 let newCanvasButtonObserver = null
 
-// Current user id, needed to build "Go to Grades" links on assignment pages.
+
 // The page's ENV global isn't visible to content scripts (isolated world), so
 // ask the Canvas API once and cache the result.
 // undefined = not fetched yet, null = fetch failed, number = ok.
@@ -698,7 +692,6 @@ function isDomainCanvasPage() {
 function startReminderMode() {
 	setTimeout(reminderWatch, 2000)
 	setInterval(reminderWatch, 60000)
-	// turn the reminders on/off if the option is changed
 	chrome.storage.onChanged.addListener((changes) => {
 		Object.keys(changes).forEach((key) => {
 			if (key === 'remind') reminderWatch()
@@ -845,7 +838,6 @@ function startExtension() {
 	chrome.storage.sync.get(null, (result) => {
 		options = { ...options, ...result }
 		applyTodoAlternateColors()
-		// toggleScheduledReminders();
 		getApiData()
 		checkDashboardReady()
 		applyAestheticChanges()
@@ -949,7 +941,6 @@ function applyOptionsChanges(changes) {
 			case 'num_todo_items':
 			case 'hover_preview':
 			case 'todo_timeframe':
-			// case "todo_overdues":
 			case 'todo_hide_feedback':
 			case 'todo_hide_read':
 			case 'todo_show_scores':
@@ -1034,7 +1025,6 @@ function applyOptionsChanges(changes) {
 				}
 				break
 			case 'todo_progress_rings': {
-				// Update the progress display immediately
 				const placeholder = document.getElementById('better-todo-progress-placeholder')
 				if (!placeholder) break
 				if (todoProgressEnabled()) {
@@ -1342,13 +1332,10 @@ function getCardsFromDashboard() {
 					count++
 				})
 
-				// there shouldn't be 0 cards
 				if (count === 0) return
 
-				//delete cards that aren't on the dashboard anymore
 				Object.keys(cards).forEach((key) => {
 					let found = false
-					// ignore cards that are not for the current url
 					if (cards_3[key] && cards_3[key].url !== domain) {
 						found = true
 					} else {
@@ -1396,7 +1383,6 @@ async function getCards(api = null) {
 			let cards_3 = storage['custom_cards_3'] || {}
 			let newCards = false
 			let count = 0
-			// sort cards by enrollment id (i think the higher the id, the more recent it is)
 			if (options['card_method_date'] === true) {
 				dashboard_cards.sort((a, b) => (b?.created_at > a?.created_at ? 1 : -1))
 			} else {
@@ -1435,10 +1421,8 @@ async function getCards(api = null) {
 					count++
 				})
 
-				//delete cards that aren't on the dashboard anymore
 				Object.keys(cards).forEach((key) => {
 					let found = false
-					// ignore cards that are not for the current url
 					if (cards_3[key] && cards_3[key].url !== domain) {
 						found = true
 					} else {
@@ -1493,14 +1477,11 @@ function updateIndicator(element) {
 		const btn = document.getElementById(`better-todo-${button}`)
 		if (btn == element) {
 			btn.firstElementChild.style.opacity = '1'
-			// btn.style.filter = "none";
 		} else {
 			btn.firstElementChild.style.opacity = '.5'
-			// btn.style.filter = "grayscale(100%)";
 		}
 	})
 }
-// better todo html
 betterTodoFilter = 'tasks'
 // Timeframe filter for the upcoming Tasks tab. "all" = no limit; otherwise
 // items are limited to those due on/before now+range (which also keeps
@@ -1688,7 +1669,6 @@ function courseProgressLabel(courseId) {
 	return card?.fullName || card?.default || `Course ${courseId}`
 }
 
-// True when the course is hidden from the dashboard card grid.
 function isCourseHidden(courseId) {
 	if (courseId === undefined || courseId === null) return false
 	const cards = options.custom_cards || {}
@@ -1739,7 +1719,6 @@ function getDashboardCourseOrder() {
 	return order
 }
 
-// Render one horizontal progress bar per course, each with its own percentage.
 function renderTodoProgressLines(wrapper, shown) {
 	let list = wrapper.querySelector('.canvasrefined-progress-lines')
 	if (!list) {
@@ -1869,7 +1848,6 @@ function renderTodoProgress(container, scopedData) {
 	})
 	const shown = entries.slice(0, 6)
 
-	// Reuse the wrapper as task data updates.
 	let wrapper = container.querySelector('.canvasrefined-progress-wrapper')
 	if (!wrapper) {
 		wrapper = document.createElement('div')
@@ -2346,7 +2324,6 @@ function ensureTodoTaskMenu(location, feedbackElement) {
 	}
 }
 
-// Reset the shared add/edit task form back to a blank "create" state.
 function resetTaskFormToCreate(menu) {
 	if (!menu) return
 	menu.querySelector('#better-todo-new-task-title').value = ''
@@ -2372,7 +2349,6 @@ function resetTaskFormToCreate(menu) {
 	delete menu.dataset.editingId
 }
 
-// Open the shared form pre-filled with a custom task for editing or deletion.
 function openTaskForEdit(item) {
 	const location = document.getElementById('canvasrefined-todo-list')
 	if (!location) return
@@ -2657,9 +2633,6 @@ async function createTodoSections(location) {
 			).concat(pinnedItems)
 			announcements = applyTodoTimeframe(announcements)
 			completed = applyTodoTimeframe(completed)
-			// console.log("assignments", assignmentsDue);
-			// console.log("announcements", announcements);
-			// console.log("completed", completed);
 
 			if (document.getElementById('better-todo-announcement-badge')) {
 				document.getElementById('better-todo-announcement-badge').remove()
@@ -2749,7 +2722,6 @@ async function createTodoSections(location) {
 				})
 			}
 
-			// populate progress placeholder (respect user toggle)
 			const progressPlaceholder = document.getElementById(
 				'better-todo-progress-placeholder',
 			)
@@ -3299,7 +3271,6 @@ function populateAssignments(iscompleted = false) {
 				}
 			}
 
-			// targetContainer.wrapper.style.display = "block";
 			assignment = makeElement('div', targetContainer.listContainer, {
 				class: 'better-todo-assignment',
 			})
@@ -3452,7 +3423,6 @@ function populateAnnouncements() {
 		let dueGroup = item.plannable.read_state == 'read' ? 'Seen' : 'New'
 
 		let announcement
-		// console.log(domContainers)
 		const targetContainer = domContainers[dueGroup]
 		if (targetContainer) {
 			targetContainer.wrapper.style.display = 'block'
@@ -3690,7 +3660,6 @@ function markAs(item, element, makeComplete) {
 		.catch((err) => console.error('error marking as complete', err))
 }
 
-// better todo init
 function setupBetterTodo() {
 	// Better Todo list is removed from quizzes (it interferes with the quiz page).
 	if (isQuizPage()) return
@@ -3708,7 +3677,6 @@ function setupBetterTodo() {
 	if (!assignments || typeof assignments.then !== 'function') return
 	let list = document.querySelector('#right-side')
 	if (!list) return
-	//if (!list || list.childElementCount === 0 || list.children[0].id === "canvasrefined-todo-list") return;
 	try {
 		/* save the feedback to append it later */
 		const feedback = list.querySelector('.events_list.recent_feedback')
@@ -3803,15 +3771,12 @@ async function changeColorPreset(colors, previewOnly = false) {
 	const restoring = colors.length === 0
 	if (restoring && previewOnly) return
 
-	// reset everything
-	//let res = await getData(`${domain}/api/v1/users/self/colors`);
 	if (!previewOnly) clearInterval(changeColorInterval)
 	const csrfToken = previewOnly ? null : CSRFtoken()
 	const delay = 250
 	const previous = []
 	if (!previewOnly) colorChanges = []
 
-	// sort cards
 	// (display order — see getPaletteCards; no re-sorting here so palette
 	// colors apply from the first course on screen to the last)
 	// Reuse the ordered course list during a drag, especially in planner view,
@@ -3863,7 +3828,6 @@ async function changeColorPreset(colors, previewOnly = false) {
 		palettePreviewOriginalColors = {}
 	}
 
-	// push each color change into a queue
 	const courseColors = { ...options.custom_cards_3 }
 	try {
 		sortedCards.forEach((card, i) => {
@@ -3946,7 +3910,6 @@ async function changeColorPreset(colors, previewOnly = false) {
 	else await chrome.storage.sync.set({ custom_cards_3: courseColors })
 	if (version !== paletteChangeVersion) return
 
-	// go through the queue until empty
 	if (!previewOnly)
 		changeColorInterval = setInterval(() => {
 			if (colorChanges.length > 0) {
@@ -3957,7 +3920,6 @@ async function changeColorPreset(colors, previewOnly = false) {
 			}
 		}, delay)
 
-	// set colors to revert back to
 	if (!previewOnly && !restoring)
 		chrome.storage.local.get('previous_colors', (local) => {
 			const now = Date.now()
@@ -5016,7 +4978,6 @@ function loadCardAssignments() {
 						)
 							return
 						if (assignment.override === true) return
-						//assignment.el.querySelector(".canvasrefined-assignment-dueat").textContent = formatCardDue(assignment.due);
 						cardContainer.appendChild(assignment.el)
 						count++
 					})
@@ -5153,11 +5114,9 @@ function customizeCards(c = null) {
 			const id = getCardId(card)
 			let cardOptions = options['custom_cards'][id] || null
 			if (!cardOptions) return
-			// hide card
 			card.style.display =
 				cardOptions.hidden === true || cardOptions.hide === true ? 'none' : 'inline-block'
 
-			// card image
 			applyCardImage(card, cardOptions.img)
 		})
 	} catch (e) {
@@ -5381,7 +5340,6 @@ function gpaIsOurControl(el) {
 	)
 }
 
-// Ask the background service worker to open the extension's settings page.
 function openSettingsPage() {
 	try {
 		const request = chrome.runtime.sendMessage({ message: 'canvasrefined:open-settings' })
@@ -5844,7 +5802,6 @@ function setupGlobalSearch() {
 	ensureGlobalSearchButton()
 }
 
-// Search icon used by the sidebar trigger.
 const GLOBAL_SEARCH_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" width="20px" height="20px"><g id="SVGRepo_bgCarrier" stroke-width="0"></g><g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g><g id="SVGRepo_iconCarrier"><circle cx="11" cy="11" r="7" stroke="var(--bcsidebar-text)" stroke-width="2" fill="none"/><path d="m20 20-3.2-3.2" stroke="var(--bcsidebar-text)" stroke-width="2" stroke-linecap="round"/></g></svg>`
 
 // Placement: a search trigger is injected into Canvas' native global nav
@@ -6019,7 +5976,6 @@ function openGlobalSearchModal() {
 	requestAnimationFrame(() => input.focus())
 	// Kick off indexing immediately so the first keystroke is fast.
 	ensureGlobalSearchIndex()
-	// Render an initial hint.
 	resultsEl.innerHTML = `<div class="canvasrefined-gs-hint">Start typing to search your modules and assignments. Use @coursename to search a specific course, or @grades to open a course's grades page.</div>`
 }
 
@@ -6197,7 +6153,6 @@ async function buildGlobalSearchIndex() {
 				/* non-fatal */
 			}
 
-			// Modules + their items.
 			try {
 				const modules = await getData(
 					`${domain}/api/v1/courses/${courseId}/modules?per_page=100`,
@@ -6459,7 +6414,6 @@ async function runGlobalSearch(query, resultsEl) {
 		// Re-check hidden status at search time so a card hidden after the index
 		// was cached (10-min TTL) never surfaces in results.
 		if (isCourseHidden(item.courseId)) continue
-		// An @course filter restricts results to that course's entries.
 		if (allowedCourseIds && !allowedCourseIds.has(String(item.courseId))) continue
 		const t = (item.title || '').toLowerCase()
 		const c = (item.course || '').toLowerCase()
@@ -6531,11 +6485,9 @@ function changeGradientCards() {
 }
 
 function showUpdateMsg() {
-	// dont run if not on dashboard
 	const el = document.getElementById('announcementWrapper')
 	if (!el) return
 
-	// option off or div already created
 	let div = document.getElementById('canvasrefined-update-msg')
 	if (options.show_updates !== true || options.update_msg === '') {
 		if (div) div.style.display = 'none'
@@ -6545,7 +6497,6 @@ function showUpdateMsg() {
 		return
 	}
 
-	// first creation
 	div = makeElement('div', el, { id: 'canvasrefined-update-msg' })
 	makeElement('p', div, { textContent: options.update_msg })
 	const close = makeElement('button', div, {
@@ -7514,7 +7465,6 @@ async function loadGradeAnalytics() {
 // stashes the original posted score in a hidden "original_score" span (the
 // "original_points" span holds points EARNED, not possible), while points
 // possible is only in the "/ 15" span displayed after the grade.
-// Month abbreviations for parsing the grades table's due-date strings.
 const GA_MONTH_NAMES = [
 	'jan',
 	'feb',
@@ -8132,7 +8082,6 @@ function gaDrawLine(canvas, tooltip) {
 			if (yMax - yMin < 1) yMax = yMin + 1
 		}
 	}
-	// Y grid: 5 evenly spaced lines across the current range.
 	const decimals = yMax - yMin <= 1 ? 2 : yMax - yMin <= 10 ? 1 : 0
 	const drawGrid = () => {
 		ctx.font = '11px Lato, sans-serif'
@@ -8179,7 +8128,6 @@ function gaDrawLine(canvas, tooltip) {
 		})
 		ctx.globalAlpha = 1
 		drawGrid()
-		// Line + area fill.
 		ctx.beginPath()
 		pts.forEach((p, i) => {
 			const x = X(i),
@@ -8195,7 +8143,6 @@ function gaDrawLine(canvas, tooltip) {
 		ctx.closePath()
 		ctx.fillStyle = 'rgba(37,99,235,0.12)'
 		ctx.fill()
-		// Points.
 		pts.forEach((p, i) => {
 			ctx.beginPath()
 			ctx.arc(X(i), Y(p.grade), 3, 0, Math.PI * 2)
@@ -8219,11 +8166,8 @@ function gaDrawLine(canvas, tooltip) {
 			ctx.lineTo(x, h - pad.b + 4)
 			ctx.stroke()
 		}
-		// Subtle tick under every data point on sparse charts.
 		if (pts.length <= 25) pts.forEach((_, i) => tick(X(i)))
-		// Month boundaries: the first point of each calendar month. Points are
-		// already in chronological order, so a walking month counter (wrapping
-		// across Dec → Jan) maps each point to an absolute month.
+		// Month boundaries: the first point of each calendar month.
 		const boundaries = []
 		let prevM = null,
 			absM = null
@@ -8339,7 +8283,6 @@ function gaDrawLine(canvas, tooltip) {
 	canvas.addEventListener('mouseleave', canvas._gaLeave)
 }
 
-// Redraw open charts when the window is resized.
 window.addEventListener('resize', () => {
 	const panel = document.getElementById('canvasrefined-grade-analytics')
 	if (panel && gaOpen && gaData) renderGradeAnalytics()
@@ -8601,7 +8544,6 @@ function gaIfRefreshSelects(table) {
 	}
 }
 
-// Icon-only remove button (✕) for a row's last cell.
 function gaIfDelButton(attr, title) {
 	const btn = document.createElement('button')
 	btn.type = 'button'
@@ -8646,7 +8588,6 @@ function gaIfBuildAssignmentControls(tr, a) {
 		'display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap;'
 	ctl.innerHTML = gaIfSelectHtml(a.gid)
 	;(th || tr).appendChild(ctl)
-	// Icon-only remove button in the row's last cell.
 	const lastTd = tr.cells[tr.cells.length - 1]
 	if (lastTd && !lastTd.querySelector('[data-ga-if-adel]')) {
 		lastTd.appendChild(
@@ -8670,7 +8611,6 @@ function gaIfBuildGroupControls(tr, g) {
 		`<input data-ga-if-gweight type="number" min="0" max="100" step="0.1" value="${g.weight}" title="What-If group weight (% of grade)" style="${GA_IF_TD_NUM}">` +
 		` <span style="color:var(--bctext-1);">%</span>`
 	;(scoreTd.querySelector('.score_holder') || scoreTd).appendChild(edit)
-	// Icon-only remove button in the row's last cell.
 	const lastTd = tr.cells[tr.cells.length - 1]
 	if (lastTd && !lastTd.querySelector('[data-ga-if-gdel]')) {
 		lastTd.appendChild(
@@ -8712,7 +8652,6 @@ function gaIfMakeAssignmentRow(a) {
 	return tr
 }
 
-// A brand-new group-total row (user-added), with an editable name.
 function gaIfMakeGroupRow(g) {
 	const tr = document.createElement('tr')
 	tr.className = 'canvasrefined-ga-if-newrow'
