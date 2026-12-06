@@ -3,7 +3,10 @@
 	let preference = {}
 	function apply() {
 		const dark =
-			preference.device_dark === true ? media.matches : preference.dark_mode !== false
+			preference.device_dark === true ||
+			(preference.device_dark === undefined && preference.dark_mode === undefined)
+				? media.matches
+				: preference.dark_mode !== false
 		document.documentElement.dataset.settingsTheme = dark ? 'dark' : 'light'
 	}
 	chrome.storage.onChanged.addListener((changes, area) => {

@@ -837,7 +837,7 @@ function startExtension() {
 
 	toggleDarkMode()
 	window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-		if (options.device_dark === true) {
+		if (usesSystemAppearance()) {
 			applyOptionsChanges({ device_dark: { newValue: true } })
 		}
 	})
@@ -4537,9 +4537,16 @@ function activeThemeValues(dark = isDarkModeActive()) {
 
 function isDarkModeActive() {
 	if (!Object.keys(sourceThemeValues()).length) return false
-	return options.device_dark === true
+	return usesSystemAppearance()
 		? window.matchMedia('(prefers-color-scheme: dark)').matches
 		: options.dark_mode === true
+}
+
+function usesSystemAppearance() {
+	return (
+		options.device_dark === true ||
+		(options.device_dark === undefined && options.dark_mode === undefined)
+	)
 }
 
 function generateDarkModeCSS() {
@@ -4587,7 +4594,7 @@ function generateDarkModeCSS() {
 	}
 	// Always emit a light palette in system mode, including for iframes, then
 	// let the media query override it. OS changes also refresh runtime fixes.
-	return options.device_dark === true
+	return usesSystemAppearance()
 		? render(false) + '@media (prefers-color-scheme: dark) {\n' + render(true) + '\n}'
 		: render(options.dark_mode === true)
 }

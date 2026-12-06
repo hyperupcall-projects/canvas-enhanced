@@ -99,7 +99,7 @@ chrome.runtime.onInstalled.addListener(function () {
 			todo_progress_rings: 'rings',
 			todo_confetti: true,
 			todo_show_scores: false,
-			device_dark: false,
+			device_dark: true,
 			// "show_updates": false,
 			card_method_date: false,
 			card_method_dashboard: true,

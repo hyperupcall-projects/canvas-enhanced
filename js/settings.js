@@ -232,7 +232,7 @@ const defaultOptions = {
 		todo_timeframe: 'all',
 		todo_more_expanded: false,
 		todo_confetti: true,
-		device_dark: false,
+		device_dark: true,
 		// "show_updates": false,
 		card_method_date: false,
 		card_method_dashboard: true,
@@ -496,7 +496,12 @@ function setupAppearanceMode() {
 	function refresh() {
 		chrome.storage.sync.get(['dark_mode', 'device_dark'], (sync) => {
 			select.value =
-				sync.device_dark === true ? 'system' : sync.dark_mode === false ? 'light' : 'dark'
+				sync.device_dark === true ||
+				(sync.device_dark === undefined && sync.dark_mode === undefined)
+					? 'system'
+					: sync.dark_mode === false
+						? 'light'
+						: 'dark'
 			toggleAlternateColorsVisibility(
 				select.value === 'system' ? media.matches : select.value === 'dark',
 			)
