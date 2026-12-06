@@ -9,13 +9,13 @@
 		"message": "Show assignments"
 	},
 	"due_in_the_past": {
-		"message": "Due in the past"
+		"message": "Show assignments due in the past"
 	},
 	"due_in_the_future": {
-		"message": "Due in the future"
+		"message": "Show assignments due in the future"
 	},
 	"card_overdue_always_red": {
-		"message": "Always red overdue badges"
+		"message": "Always color overdue badges red"
 	},
 	"appearance": {
 		"message": "Appearance"
@@ -66,22 +66,22 @@
 		"message": "No thanks"
 	},
 	"card_grades": {
-		"message": "Card Grades"
+		"message": "Show class grades on cards"
 	},
 	"gradient_cards": {
 		"message": "Gradient Cards"
 	},
 	"condensed_cards": {
-		"message": "Condensed Cards"
+		"message": "Condensed cards"
 	},
 	"card_method_dashboard": {
-		"message": "Get Active Cards From Dashboard"
+		"message": "Fetch active cards from the dashboard"
 	},
 	"disable_color": {
 		"message": "Disable Color Overlay"
 	},
 	"card_assignments": {
-		"message": "Card Assignments"
+		"message": "Enable card assignments"
 	},
 	"card_customization": {
 		"message": "Cards"
@@ -90,10 +90,10 @@
 		"message": "Use dd/mm"
 	},
 	"better_todo": {
-		"message": "Better todo list"
+		"message": "Enable better todo list"
 	},
 	"quiz_safe_mode": {
-		"message": "Quiz Safe Mode"
+		"message": "Enable quiz safe mode"
 	},
 	"quiz_safe_mode_desc": {
 		"message": "Turns off most Canvas Enhanced features on quiz pages so you get the default Canvas quiz experience"
@@ -117,7 +117,10 @@
 		"message": "GPA"
 	},
 	"calculator_settings": {
-		"message": "Calculator Settings"
+		"message": "Enable GPA calculator"
+	},
+	"gpa_calc_desc": {
+		"message": "The GPA calculator is in the dashboard."
 	},
 	"todo_list": {
 		"message": "Todo List"
@@ -126,7 +129,7 @@
 		"message": "GPA Settings"
 	},
 	"grade_hover": {
-		"message": "Show Only On Hover"
+		"message": "Only show grade on hover"
 	},
 	"due": {
 		"message": "Due"
@@ -150,7 +153,7 @@
 		"message": "Text"
 	},
 	"full_width": {
-		"message": "Full Width Fix"
+		"message": "Enable full-width fix"
 	},
 	"debug": {
 		"message": "Debug"
@@ -183,13 +186,13 @@
 		"message": "Todo Reminders"
 	},
 	"remlogo": {
-		"message": "Remove Sidebar Logo"
+		"message": "Remove sidebar logo"
 	},
 	"hide_feedback": {
 		"message": "Hide Recent Feedback"
 	},
 	"tab_icons": {
-		"message": "Colored Favicons"
+		"message": "Color favicons"
 	},
 	"todo_hide_feedback": {
 		"message": "Hide Recent Feedback"
@@ -309,7 +312,7 @@
 		"message": "Hide Next/Previous Buttons"
 	},
 	"hide_completed_cards": {
-		"message": "Hide Completed"
+		"message": "Hide completed assignments"
 	},
 	"remlogo_desc": {
 		"message": "Hides the school logo at the top of the Canvas navigation sidebar."

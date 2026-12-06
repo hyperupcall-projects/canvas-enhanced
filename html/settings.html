@@ -240,33 +240,18 @@
 								<option value="12">12-hour (1:00 PM)</option>
 								<option value="24">24-hour (13:00)</option>
 							</select>
-						</section>
-						<section
-							class="option-container settings-export"
-							aria-labelledby="settings-export-heading"
-						>
-							<h3 class="header-small" id="settings-export-heading">Export Settings</h3>
-							<p class="sub-text">
-								Export feature preferences, Todo options, and GPA settings. Export colors,
-								images, and card styles from Themes.
-							</p>
-							<button type="button" id="settings-export" class="customization-button">
-								Generate settings export
-							</button>
-							<textarea
-								class="card-input"
-								id="settings-export-output"
-								aria-label="Exported settings"
-								placeholder="Settings JSON"
-								readonly
-							></textarea>
-							<button
-								type="button"
-								id="settings-export-copy"
-								class="customization-button"
-							>
-								Copy settings
-							</button>
+							<div class="sub-option card-date-format">
+								<label for="card_date_format" class="sub-text" data-i18n="date_format"
+									>Date format</label
+								>
+								<select id="card_date_format" name="card_date_format">
+									<option value="mm/dd">mm/dd</option>
+									<option value="dd/mm">dd/mm</option>
+									<option value="relative" data-i18n="date_format_relative">
+										Relative
+									</option>
+								</select>
+							</div>
 						</section>
 					</div>
 
@@ -279,11 +264,11 @@
 									<div class="sliderknob"></div>
 									<div class="sliderbg"></div>
 								</div>
-								<span class="option-name" data-i18n="quiz_safe_mode">Quiz Safe Mode</span>
+								<span class="option-name" data-i18n="quiz_safe_mode">Enable quiz safe mode</span>
 								<button
 									type="button"
 									class="cr-info-bubble"
-									aria-label="Quiz Safe Mode info"
+									aria-label="Enable quiz safe mode info"
 									aria-describedby="quiz_safe_mode-info"
 								>
 									<svg
@@ -357,11 +342,11 @@
 									<div class="sliderknob"></div>
 									<div class="sliderbg"></div>
 								</div>
-								<span class="option-name" data-i18n="full_width">Full Width Fix</span>
+								<span class="option-name" data-i18n="full_width">Enable full-width fix</span>
 								<button
 									type="button"
 									class="cr-info-bubble"
-									aria-label="Full Width Fix info"
+									aria-label="Enable full-width fix info"
 									aria-describedby="full_width-info"
 								>
 									<svg
@@ -396,11 +381,11 @@
 									<div class="sliderknob"></div>
 									<div class="sliderbg"></div>
 								</div>
-								<span class="option-name" data-i18n="tab_icons">Colored Favicons</span>
+								<span class="option-name" data-i18n="tab_icons">Color favicons</span>
 								<button
 									type="button"
 									class="cr-info-bubble"
-									aria-label="Colored Favicons info"
+									aria-label="Color favicons info"
 									aria-describedby="tab_icons-info"
 								>
 									<svg
@@ -509,6 +494,61 @@
 									>
 								</button>
 							</div>
+							<section class="privacy-settings" aria-labelledby="privacy-heading">
+								<h3 class="header-small" id="privacy-heading">Privacy</h3>
+								<div class="option option-help-row" id="hide_personal_details">
+									<input type="radio" id="off" name="hide_personal_details" />
+									<input type="radio" id="on" name="hide_personal_details" />
+									<div class="slider">
+										<div class="sliderknob"></div>
+										<div class="sliderbg"></div>
+									</div>
+									<span class="option-name">Hide personal details</span>
+									<button
+										type="button"
+										class="cr-info-bubble"
+										aria-label="Hide personal details info"
+										aria-describedby="hide_personal_details-info"
+									>
+										<svg
+											aria-hidden="true"
+											viewBox="0 0 24 24"
+											width="13"
+											height="13"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										>
+											<circle cx="12" cy="12" r="10"></circle>
+											<line x1="12" y1="16" x2="12" y2="12"></line>
+											<line x1="12" y1="8" x2="12.01" y2="8"></line>
+										</svg>
+										<span
+											id="hide_personal_details-info"
+											class="cr-info-bubble-text"
+											role="tooltip"
+											>Replaces user-data with mock data to protect privacy.</span
+										>
+									</button>
+								</div>
+								<div class="sub-options">
+									<label class="sub-option privacy-image-toggle" for="hide_course_images">
+										<input
+											type="checkbox"
+											id="hide_course_images"
+											name="hide_course_images"
+											role="switch"
+										/>
+										<span class="slider" aria-hidden="true">
+											<span class="sliderknob"></span>
+											<span class="sliderbg"></span>
+										</span>
+										<span class="sub-text">Temporarily remove all course images</span>
+									</label>
+								</div>
+							</section>
 						</div>
 						<div class="option-container">
 							<div class="customDomain">
@@ -1058,80 +1098,72 @@
 					</div>
 				</div>
 				<div class="option-container">
-					<div class="option" id="assignments_due">
+					<div class="option large-toggle" id="assignments_due">
 						<input type="radio" id="off" name="assignments_due" />
 						<input type="radio" id="on" name="assignments_due" />
 						<div class="slider">
 							<div class="sliderknob"></div>
 							<div class="sliderbg"></div>
 						</div>
-						<span class="option-name" data-i18n="card_assignments">Card assignments</span>
+						<span class="option-name" data-i18n="card_assignments">Enable card assignments</span>
 					</div>
 					<div class="sub-options">
-						<div class="sub-option card-date-format">
-							<label for="card_date_format" class="sub-text" data-i18n="date_format"
-								>Date format</label
-							>
-							<select id="card_date_format" name="card_date_format">
-								<option value="mm/dd">mm/dd</option>
-								<option value="dd/mm">dd/mm</option>
-								<option value="relative" data-i18n="date_format_relative">
-									Relative
-								</option>
-							</select>
-						</div>
-						<fieldset class="card-due-filters">
-							<legend class="sub-text" data-i18n="show_assignments">
-								Show assignments
-							</legend>
-							<div class="sub-option">
-								<input type="checkbox" id="card_overdues" name="card_overdues" />
-								<label for="card_overdues" class="sub-text" data-i18n="due_in_the_past"
-									>Due in the past</label
-								>
+						<div class="option" id="card_future_dues">
+							<input type="radio" id="off" name="card_future_dues" />
+							<input type="radio" id="on" name="card_future_dues" />
+							<div class="slider">
+								<div class="sliderknob"></div>
+								<div class="sliderbg"></div>
 							</div>
-							<div class="sub-option">
-								<input
-									type="checkbox"
-									id="card_future_dues"
-									name="card_future_dues"
-									checked
-								/>
-								<label
-									for="card_future_dues"
-									class="sub-text"
-									data-i18n="due_in_the_future"
-									>Due in the future</label
-								>
+							<span class="option-name" data-i18n="due_in_the_future"
+								>Show assignments due in the future</span
+							>
+						</div>
+						<div class="option" id="card_overdues">
+							<input type="radio" id="off" name="card_overdues" />
+							<input type="radio" id="on" name="card_overdues" />
+							<div class="slider">
+								<div class="sliderknob"></div>
+								<div class="sliderbg"></div>
 							</div>
-						</fieldset>
-						<div class="sub-option">
-							<input
-								type="checkbox"
-								id="card_overdue_always_red"
-								name="card_overdue_always_red"
-							/>
-							<label
-								for="card_overdue_always_red"
-								class="sub-text"
-								data-i18n="card_overdue_always_red"
-								>Always red overdue badges</label
+							<span class="option-name" data-i18n="due_in_the_past"
+								>Show assignments due in the past</span
 							>
 						</div>
-						<div class="sub-option">
-							<input
-								type="checkbox"
-								id="hide_completed_cards"
-								name="hide_completed_cards"
-							/>
-							<label
-								for="hide_completed_cards"
-								class="sub-text"
-								data-i18n="hide_completed_cards"
-								>Hide completed</label
+						<div class="option" id="card_overdue_always_red">
+							<input type="radio" id="off" name="card_overdue_always_red" />
+							<input type="radio" id="on" name="card_overdue_always_red" />
+							<div class="slider">
+								<div class="sliderknob"></div>
+								<div class="sliderbg"></div>
+							</div>
+							<span class="option-name" data-i18n="card_overdue_always_red"
+								>Always color overdue badges red</span
 							>
 						</div>
-						<div class="sub-option" style="margin-top: 5px; align-items: center">
+						<div class="option" id="hide_completed_cards">
+							<input type="radio" id="off" name="hide_completed_cards" />
+							<input type="radio" id="on" name="hide_completed_cards" />
+							<div class="slider">
+								<div class="sliderknob"></div>
+								<div class="sliderbg"></div>
+							</div>
+							<span class="option-name" data-i18n="hide_completed_cards"
+								>Hide completed assignments</span
+							>
+						</div>
+						<div class="option" id="card_method_dashboard">
+							<input type="radio" id="off" name="card_method_dashboard" />
+							<input type="radio" id="on" name="card_method_dashboard" />
+							<div class="slider">
+								<div class="sliderknob"></div>
+								<div class="sliderbg"></div>
+							</div>
+							<span class="option-name" data-i18n="card_method_dashboard"
+								>Fetch active cards from the dashboard</span
+							>
+						</div>
+						<div class="sub-option" style="margin-top: 10px; align-items: center">
 							<label for="numAssignments" class="sub-text" data-i18n="max_items"
 								>Max items to show:
 							</label>
@@ -1147,17 +1179,6 @@
 							/>
 						</div>
 					</div>
-					<div class="option" id="card_method_dashboard">
-						<input type="radio" id="off" name="card_method_dashboard" />
-						<input type="radio" id="on" name="card_method_dashboard" />
-						<div class="slider">
-							<div class="sliderknob"></div>
-							<div class="sliderbg"></div>
-						</div>
-						<span class="option-name" data-i18n="card_method_dashboard"
-							>Get Active Cards From Dashboard</span
-						>
-					</div>
 				</div>
 				<div class="option-container">
 					<div class="option" id="dashboard_grades">
@@ -1167,14 +1188,18 @@
 							<div class="sliderknob"></div>
 							<div class="sliderbg"></div>
 						</div>
-						<span class="option-name" data-i18n="card_grades">Card Grades</span>
+						<span class="option-name" data-i18n="card_grades">Show class grades on cards</span>
 					</div>
 					<div class="sub-options">
-						<div class="sub-option" style="margin-top: 5px">
+						<div class="sub-option sub-option-toggle" style="margin-top: 5px">
 							<input type="checkbox" id="grade_hover" name="grade_hover" />
 							<label for="grade_hover" class="sub-text" data-i18n="grade_hover"
-								>Show only when hovering</label
+								>Only show grade on hover</label
 							>
+							<label class="slider" for="grade_hover" aria-hidden="true">
+								<span class="sliderknob"></span>
+								<span class="sliderbg"></span>
+							</label>
 						</div>
 					</div>
 				</div>
@@ -1187,7 +1212,7 @@
 							<div class="sliderknob"></div>
 							<div class="sliderbg"></div>
 						</div>
-						<span class="option-name" data-i18n="condensed_cards">Condensed Cards</span>
+						<span class="option-name" data-i18n="condensed_cards">Condensed cards</span>
 					</div>
 					<div class="sub-option" style="margin-top: 10px; gap: 8px">
 						<label for="course_nickname_font_size" class="sub-text"
@@ -1275,7 +1300,7 @@
 					<h2 style="margin-top: 0">Course Menu</h2>
 				</div>
 				<div class="advanced-cards">
-					<h3 class="header-small" id="nav-colors-heading">Tab Background Colors</h3>
+					<h3 class="header-small" id="nav-colors-heading">Tab background colors</h3>
 					<p class="sub-text">
 						Give each tab in a course's navigation menu its own background color.
 					</p>
@@ -1303,18 +1328,18 @@
 					<h2 style="margin-top: 0" data-i18n="todo_list">Todo List</h2>
 				</div>
 				<div class="option-container">
-					<div class="option" id="better_todo">
+					<div class="option large-toggle" id="better_todo">
 						<input type="radio" id="off" name="better_todo" />
 						<input type="radio" id="on" name="better_todo" />
 						<div class="slider">
 							<div class="sliderknob"></div>
 							<div class="sliderbg"></div>
 						</div>
-						<span class="option-name" data-i18n="better_todo">Better Todo List</span>
+						<span class="option-name" data-i18n="better_todo">Enable better todo list</span>
 					</div>
 					<div class="sub-options">
 						<!-- Frequently-changed options stay visible; rarer ones live in the collapsible "More options" section below -->
-						<div class="sub-option progress-display-toggle">
+						<div class="sub-option sub-option-toggle">
 							<input type="checkbox" id="todo_progress_rings" name="todo_progress_rings" />
 							<label for="todo_progress_rings" class="sub-text">Show progress display</label>
 							<label class="slider" for="todo_progress_rings" aria-hidden="true">
@@ -1335,21 +1360,33 @@
 								<option value="2month">2 months</option>
 							</select>
 						</div>
-						<div class="sub-option">
+						<div class="sub-option sub-option-toggle">
 							<input type="checkbox" id="hover_preview" name="hover_preview" />
 							<label for="hover_preview" class="sub-text" data-i18n="hover_preview"
 								>Previews on hover</label
 							>
+							<label class="slider" for="hover_preview" aria-hidden="true">
+								<span class="sliderknob"></span>
+								<span class="sliderbg"></span>
+							</label>
 						</div>
-						<div class="sub-option">
+						<div class="sub-option sub-option-toggle">
 							<input type="checkbox" id="todo_show_scores" name="todo_show_scores" />
 							<label for="todo_show_scores" class="sub-text"
 								>Show assignment scores</label
 							>
+							<label class="slider" for="todo_show_scores" aria-hidden="true">
+								<span class="sliderknob"></span>
+								<span class="sliderbg"></span>
+							</label>
 						</div>
-						<div class="sub-option">
+						<div class="sub-option sub-option-toggle">
 							<input type="checkbox" id="todo_hide_read" name="todo_hide_read" />
 							<label for="todo_hide_read" class="sub-text">Hide read announcements</label>
+							<label class="slider" for="todo_hide_read" aria-hidden="true">
+								<span class="sliderknob"></span>
+								<span class="sliderbg"></span>
+							</label>
 						</div>
 						<div class="sub-option" style="margin-top: 5px; align-items: center">
 							<label for="numTodoItems" class="sub-text" data-i18n="max_items"
@@ -1392,7 +1429,7 @@
 								<span data-i18n="more_options">More options</span>
 							</div>
 							<div class="todo-more-items" id="todo-more-items">
-								<div class="sub-option">
+								<div class="sub-option sub-option-toggle">
 									<input
 										type="checkbox"
 										id="todo_separate_scrollbar"
@@ -1404,8 +1441,12 @@
 										data-i18n="todo_separate_scrollbar"
 										>Separate Scrollbar</label
 									>
+									<label class="slider" for="todo_separate_scrollbar" aria-hidden="true">
+										<span class="sliderknob"></span>
+										<span class="sliderbg"></span>
+									</label>
 								</div>
-								<div class="sub-option">
+								<div class="sub-option sub-option-toggle">
 									<input type="checkbox" id="todo_full_height" name="todo_full_height" />
 									<label
 										for="todo_full_height"
@@ -1413,9 +1454,13 @@
 										data-i18n="todo_full_height"
 										>Force Full Height</label
 									>
+									<label class="slider" for="todo_full_height" aria-hidden="true">
+										<span class="sliderknob"></span>
+										<span class="sliderbg"></span>
+									</label>
 									<!-- TO REMOVE and replace with full height -->
 								</div>
-								<div class="sub-option">
+								<div class="sub-option sub-option-toggle">
 									<input
 										type="checkbox"
 										id="todo_hide_feedback"
@@ -1427,9 +1472,13 @@
 										data-i18n="todo_hide_feedback"
 										>Hide Recent Feedback</label
 									>
+									<label class="slider" for="todo_hide_feedback" aria-hidden="true">
+										<span class="sliderknob"></span>
+										<span class="sliderbg"></span>
+									</label>
 								</div>
 								<div
-									class="sub-option"
+									class="sub-option sub-option-toggle"
 									id="todo_alternate_colors_wrap"
 									style="display: none"
 								>
@@ -1444,6 +1493,10 @@
 										data-i18n="todo_alternate_colors"
 										>Alternate colors</label
 									>
+									<label class="slider" for="todo_alternate_colors" aria-hidden="true">
+										<span class="sliderknob"></span>
+										<span class="sliderbg"></span>
+									</label>
 								</div>
 							</div>
 						</div>
@@ -1475,7 +1528,7 @@
 					<h2 style="margin-top: 0" data-i18n="gpa">GPA</h2>
 				</div>
 				<div class="option-container">
-					<div class="option" id="gpa_calc">
+					<div class="option large-toggle" id="gpa_calc">
 						<input type="radio" id="off" name="gpa_calc" />
 						<input type="radio" id="on" name="gpa_calc" />
 						<div class="slider">
@@ -1483,8 +1536,37 @@
 							<div class="sliderbg"></div>
 						</div>
 						<span class="option-name" data-i18n="calculator_settings"
-							>Calculator Settings</span
+							>Enable GPA calculator</span
 						>
+						<button
+							type="button"
+							class="cr-info-bubble"
+							aria-label="Enable GPA calculator info"
+							aria-describedby="gpa_calc-info"
+						>
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 24 24"
+								width="13"
+								height="13"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<circle cx="12" cy="12" r="10"></circle>
+								<line x1="12" y1="16" x2="12" y2="12"></line>
+								<line x1="12" y1="8" x2="12.01" y2="8"></line>
+							</svg>
+							<span
+								id="gpa_calc-info"
+								class="cr-info-bubble-text"
+								role="tooltip"
+								data-i18n="gpa_calc_desc"
+								>The GPA calculator is in the dashboard.</span
+							>
+						</button>
 					</div>
 				</div>
 
@@ -1540,54 +1622,38 @@
 						<h2 style="margin-top: 0" data-i18n="debug">Debug</h2>
 					</div>
 				</div>
-				<div class="option-container">
-					<h3 class="header-small">Privacy</h3>
-					<div class="option" id="hide_personal_details">
-						<input type="radio" id="off" name="hide_personal_details" />
-						<input type="radio" id="on" name="hide_personal_details" />
-						<div class="slider">
-							<div class="sliderknob"></div>
-							<div class="sliderbg"></div>
-						</div>
-						<span class="option-name">Hide personal details</span>
-					</div>
-					<p class="sub-text" style="margin-top: 6px">
-						Replaces user-data with mock data to protect privacy.
+				<section
+					class="option-container settings-export"
+					aria-labelledby="settings-export-heading"
+				>
+					<h3 class="header-small" id="settings-export-heading">Export Settings</h3>
+					<p class="sub-text">
+						Export feature preferences, Todo options, and GPA settings. Export colors,
+						images, and card styles from Themes.
 					</p>
-					<div class="sub-options">
-						<div class="sub-option">
-							<input type="checkbox" id="hide_course_images" name="hide_course_images" />
-							<label for="hide_course_images" class="sub-text"
-								>Temporarily remove all course images</label
-							>
-						</div>
-					</div>
-				</div>
+					<button type="button" id="settings-export" class="customization-button">
+						Generate settings export
+					</button>
+					<textarea
+						class="card-input"
+						id="settings-export-output"
+						aria-label="Exported settings"
+						placeholder="Settings JSON"
+						readonly
+					></textarea>
+					<button
+						type="button"
+						id="settings-export-copy"
+						class="customization-button"
+					>
+						Copy settings
+					</button>
+				</section>
+
 				<p id="dev-alert"></p>
 				<div class="option-container">
-					<h3 class="header-small">Storage Reset</h3>
-					<div style="display: flex; gap: 10px; align-items: center">
-						<button class="big-button" id="storage-reset-btn">Go</button>
-						<span
-							>This will reset all saved data, including settings and theme data. Refresh
-							the page to see its effects.</span
-						>
-					</div>
-				</div>
-				<div class="option-container">
-					<h3 class="header-small">Clear Cached Course Data</h3>
-					<div style="display: flex; gap: 10px; align-items: center">
-						<button class="big-button" id="planner-cache-clear-btn">Go</button>
-						<span
-							>This deletes the cached assignments, announcements, and reminders for the
-							todo list. Run this if your course information looks out of date. Refresh
-							the page to see its effects.</span
-						>
-					</div>
-				</div>
-				<div class="option-container">
-					<h3 class="header-small">Storage usage</h3>
-					<div style="display: flex; flex-direction: column; gap: 3px">
+					<h3 class="header-small">Storage</h3>
+					<div style="display: flex; flex-direction: column; gap: 3px; margin-bottom: 12px">
 						<span class="sub-text"
 							>Settings (sync): <span id="storage-usage-sync">…</span></span
 						>
@@ -1601,13 +1667,98 @@
 							>Local quota: <span id="storage-usage-quota">…</span></span
 						>
 					</div>
-				</div>
-				<div class="option-container">
-					<h3 class="header-small">Storage Dump</h3>
-					<div style="margin-bottom: 10px">
+					<div class="option-help-row" style="gap: 10px; margin-bottom: 10px">
+						<button class="big-button" id="storage-reset-btn">Reset storage</button>
+						<button
+							type="button"
+							class="cr-info-bubble"
+							aria-label="Reset storage info"
+							aria-describedby="storage-reset-info"
+						>
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 24 24"
+								width="13"
+								height="13"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<circle cx="12" cy="12" r="10"></circle>
+								<line x1="12" y1="16" x2="12" y2="12"></line>
+								<line x1="12" y1="8" x2="12.01" y2="8"></line>
+							</svg>
+							<span id="storage-reset-info" class="cr-info-bubble-text" role="tooltip"
+								>This will reset all saved data, including settings and theme data. Refresh
+								the page to see its effects.</span
+							>
+						</button>
+					</div>
+					<div class="option-help-row" style="gap: 10px; margin-bottom: 10px">
+						<button class="big-button" id="planner-cache-clear-btn">
+							Clear cached course data
+						</button>
+						<button
+							type="button"
+							class="cr-info-bubble"
+							aria-label="Clear cached course data info"
+							aria-describedby="planner-cache-clear-info"
+						>
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 24 24"
+								width="13"
+								height="13"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2.2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<circle cx="12" cy="12" r="10"></circle>
+								<line x1="12" y1="16" x2="12" y2="12"></line>
+								<line x1="12" y1="8" x2="12.01" y2="8"></line>
+							</svg>
+							<span
+								id="planner-cache-clear-info"
+								class="cr-info-bubble-text"
+								role="tooltip"
+								>This deletes the cached assignments, announcements, and reminders for the
+								todo list. Run this if your course information looks out of date. Refresh
+								the page to see its effects.</span
+							>
+						</button>
+					</div>
+					<div>
 						<div style="display: flex; gap: 10px; align-items: center">
-							<button class="big-button" id="rk_btn">Go</button>
-							<span>This will retrieve all the settings saved by the extension.</span>
+							<button class="big-button" id="rk_btn">Dump storage</button>
+							<button
+								type="button"
+								class="cr-info-bubble"
+								aria-label="Dump storage info"
+								aria-describedby="dump-storage-info"
+							>
+								<svg
+									aria-hidden="true"
+									viewBox="0 0 24 24"
+									width="13"
+									height="13"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2.2"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<circle cx="12" cy="12" r="10"></circle>
+									<line x1="12" y1="16" x2="12" y2="12"></line>
+									<line x1="12" y1="8" x2="12.01" y2="8"></line>
+								</svg>
+								<span id="dump-storage-info" class="cr-info-bubble-text" role="tooltip"
+									>This will retrieve all the settings saved by the extension.</span
+								>
+							</button>
 						</div>
 						<textarea class="card-input" id="rk_output"></textarea>
 					</div>

@@ -5904,7 +5904,7 @@ function placeGpaWidgets(card, calculator) {
 	}
 	const customize = ensureGpaCustomizeButton()
 	view.hidden = !show
-	customize.style.display = show ? 'inline-flex' : 'none'
+	customize.style.display = 'inline-flex'
 	const anchor = gpaHeaderAnchor()
 	if (anchor) {
 		const { row, before } = anchor

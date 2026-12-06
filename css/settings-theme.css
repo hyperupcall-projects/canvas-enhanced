@@ -214,12 +214,9 @@ summary:focus-visible {
 	#customDomain,
 	#auto_dark_start,
 	#auto_dark_end,
-	#todo_timeframe,
-	#appearance-mode,
-	.card-input:not([type='color']),
+	input.card-input:not([type='color']),
 	.gpa-bounds-input,
 	.domain-row input,
-	.gpa-threshold-settings select,
 	.card-file-input
 ) {
 	box-sizing: border-box;
@@ -230,6 +227,34 @@ summary:focus-visible {
 	color: var(--settings-text);
 	box-shadow: inset 0 1px 3px #00000012;
 }
+:root select {
+	box-sizing: border-box;
+	padding: 0.5em 0.6em;
+	border: 1px solid var(--settings-border);
+	border-radius: 4px;
+	background-color: var(--settings-input);
+	color: var(--settings-text);
+	color-scheme: inherit;
+	font: inherit;
+	box-shadow: inset 0 1px 3px #00000012;
+}
+:root option {
+	background-color: var(--settings-input);
+	color: var(--settings-text);
+}
+:root option:checked {
+	background-color: var(--settings-primary);
+	color: var(--settings-on-primary);
+}
+:root select:focus {
+	border-color: var(--settings-link);
+}
+:root select:not(:disabled):not(:focus):hover {
+	border-color: var(--settings-hover-border);
+	box-shadow:
+		inset 0 1px 3px #00000012,
+		var(--settings-hover-shadow);
+}
 .custom-card-inputs .card-input {
 	border-color: var(--settings-border);
 }
@@ -237,12 +262,9 @@ summary:focus-visible {
 	#customDomain,
 	#auto_dark_start,
 	#auto_dark_end,
-	#todo_timeframe,
-	#appearance-mode,
-	.card-input:not([type='color']),
+	input.card-input:not([type='color']),
 	.gpa-bounds-input,
-	.domain-row input,
-	.gpa-threshold-settings select
+	.domain-row input
 ):focus {
 	border-color: var(--settings-link);
 }
@@ -333,12 +355,9 @@ input[type='checkbox'] {
 		#customDomain,
 		#auto_dark_start,
 		#auto_dark_end,
-		#todo_timeframe,
-		#appearance-mode,
-		.card-input:not([type='color']),
+		input.card-input:not([type='color']),
 		.gpa-bounds-input,
 		.domain-row input,
-		.gpa-threshold-settings select,
 		.card-file-input
 	):not(:disabled):not(:focus):hover {
 	border-color: var(--settings-hover-border);
@@ -378,8 +397,8 @@ html,
 	outline-color: var(--settings-success-accent);
 }
 
-/* Debug actions share the compact GPA button border and hover shadow. */
-#debug-panel .big-button {
+/* Keep standard settings actions consistent with the compact Debug buttons. */
+:root :is(.big-button:not(.tab-btn), .customization-button:not(.theme-button)) {
 	display: inline-flex;
 	align-items: center;
 	padding: 6px 12px;
@@ -391,7 +410,10 @@ html,
 	white-space: nowrap;
 	box-sizing: border-box;
 }
-#debug-panel .big-button:not(:disabled):not([aria-disabled='true']):hover {
+:root
+	:is(.big-button:not(.tab-btn), .customization-button:not(.theme-button)):not(:disabled):not(
+			[aria-disabled='true']
+		):hover {
 	border-color: color-mix(in srgb, var(--settings-border) 70%, var(--settings-text));
 	box-shadow: 0 2px 5px rgb(0 0 0 / 18%);
 }

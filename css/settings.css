@@ -84,6 +84,22 @@ h2 {
 	min-width: 40px;
 	position: relative;
 }
+.large-toggle .slider {
+	flex: 0 0 56px;
+	width: 56px;
+	min-width: 56px;
+	height: 30px;
+}
+.large-toggle .sliderknob {
+	top: 5px;
+	width: 20px;
+	height: 20px;
+	margin-left: 5px;
+	border-radius: 3px;
+}
+.large-toggle input:nth-of-type(2).checked ~ .slider .sliderknob {
+	transform: translate(26px);
+}
 .switch_disabled {
 	opacity: 0.3;
 }
@@ -116,10 +132,8 @@ h2 {
 	padding: 14px;
 }
 .options .option-container > .option + .option,
-.card-display-settings > .option + .option {
-	margin-top: 10px;
-}
-#card_method_dashboard {
+.card-display-settings > .option + .option,
+.sub-options > .option + .option {
 	margin-top: 10px;
 }
 a.option-container {
@@ -320,6 +334,56 @@ button:active {
 	margin-top: 10px;
 	margin-left: 3px;
 }
+.privacy-settings {
+	margin-top: 16px;
+	padding-top: 14px;
+	border-top: 1px solid var(--settings-border);
+}
+.privacy-image-toggle {
+	align-items: center;
+	gap: 8px;
+	margin-top: 0;
+	cursor: pointer;
+}
+.privacy-image-toggle input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	opacity: 0;
+}
+.privacy-image-toggle .slider {
+	display: block;
+	flex: 0 0 32px;
+	width: 32px;
+	min-width: 32px;
+	height: 18px;
+}
+.privacy-image-toggle .sliderbg {
+	display: block;
+}
+.privacy-image-toggle .sliderknob {
+	top: 3px;
+	width: 10px;
+	height: 10px;
+	margin-left: 3px;
+}
+.privacy-image-toggle input:not(:checked) + .slider .sliderknob {
+	background-color: var(--settings-muted);
+}
+.privacy-image-toggle input:checked + .slider .sliderknob {
+	transform: translate(16px);
+	background-color: var(--settings-success-accent);
+}
+.privacy-image-toggle input:focus-visible + .slider .sliderbg {
+	outline: 2px solid var(--settings-link);
+	outline-offset: 2px;
+}
+.privacy-image-toggle:hover .sliderbg,
+.privacy-image-toggle:focus-within .sliderbg {
+	border-color: var(--settings-hover-border);
+	box-shadow: var(--settings-hover-shadow);
+}
 .sub-options.section-disabled {
 	opacity: 0.45;
 	filter: grayscale(1);
@@ -333,27 +397,34 @@ button:active {
 	gap: 5px;
 	margin-top: 2px;
 }
-.progress-display-toggle {
+.sub-option-toggle {
 	align-items: center;
 	gap: 8px;
 }
-.progress-display-toggle input {
+.sub-option-toggle input {
 	position: absolute;
 	width: 1px;
 	height: 1px;
 	opacity: 0;
 }
-.progress-display-toggle .slider {
+.sub-option-toggle .slider {
+	display: block;
+	flex: 0 0 40px;
+	width: 40px;
+	min-width: 40px;
 	margin-left: auto;
 }
-.progress-display-toggle input:focus-visible ~ .slider .sliderbg {
+.sub-option-toggle .sliderbg {
+	display: block;
+}
+.sub-option-toggle input:focus-visible ~ .slider .sliderbg {
 	outline: 2px solid var(--settings-link);
 	outline-offset: 2px;
 }
-.progress-display-toggle input:not(:checked) ~ .slider .sliderknob {
+.sub-option-toggle input:not(:checked) ~ .slider .sliderknob {
 	background-color: var(--settings-muted);
 }
-.progress-display-toggle input:checked ~ .slider .sliderknob {
+.sub-option-toggle input:checked ~ .slider .sliderknob {
 	transform: translate(18px);
 	background-color: var(--settings-success-accent);
 }
@@ -371,24 +442,7 @@ button:active {
 .nav-color-row label {
 	flex: 0 0 140px;
 }
-.nav-color-swatch {
-	width: 16px;
-	height: 16px;
-	border-radius: 4px;
-	border: 1px solid var(--settings-text);
-	flex: none;
-}
-.nav-color-row select,
-#card_date_format,
-#time_format {
-	font-size: 12px;
-	background: var(--inputbg);
-	color: var(--settings-text);
-	border: none;
-	border-radius: 7px;
-	padding: 6px 8px;
-	color-scheme: inherit;
-}
+
 .card-due-filters {
 	border: 0;
 	padding: 0;
@@ -466,26 +520,8 @@ h2 {
 	color: var(--settings-text);
 }
 #todo_timeframe {
-	font-size: 12px;
-	background: var(--inputbg);
-	color: var(--settings-text);
-	border: none;
-	border-radius: 7px;
-	padding: 6px 8px;
-	font-family: inherit;
 	width: 100%;
-	box-sizing: border-box;
 	margin-top: 2px;
-	color-scheme: inherit;
-}
-#todo_timeframe option {
-	background: var(--settings-bg);
-	color: var(--settings-text);
-}
-#todo_timeframe option:checked,
-#todo_timeframe option:hover {
-	background: var(--settings-input);
-	color: var(--settings-text);
 }
 /* Collapsible "More options" section for the Better Todo List sub-options */
 .todo-more-options {
@@ -585,13 +621,6 @@ h2 {
 	display: block;
 	width: 100%;
 	margin: 6px 0 12px;
-	padding: 8px;
-	border: 0;
-	border-radius: 6px;
-	background: var(--inputbg);
-	color: var(--settings-text);
-	font-family: inherit;
-	color-scheme: inherit;
 }
 .gpa-threshold-settings [hidden] {
 	display: none;
@@ -1263,6 +1292,7 @@ input:disabled {
 	align-items: center;
 }
 .cr-info-bubble {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1294,11 +1324,13 @@ input:disabled {
 	visibility: hidden;
 	opacity: 0;
 	pointer-events: none;
-	position: absolute;
-	bottom: calc(100% + 8px);
-	right: 0;
+	position: fixed;
+	top: 0;
+	left: 0;
 	width: 200px;
 	max-width: calc(100vw - 40px);
+	max-height: calc(100vh - 24px);
+	overflow-y: auto;
 	background: var(--settings-bg);
 	color: var(--settings-text);
 	border: 1px solid #ffffff1a;

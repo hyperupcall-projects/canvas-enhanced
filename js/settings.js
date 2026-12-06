@@ -9,6 +9,10 @@ const syncedSwitches = [
 	'better_todo',
 	'condensed_cards',
 	'card_method_dashboard',
+	'card_overdues',
+	'card_future_dues',
+	'card_overdue_always_red',
+	'hide_completed_cards',
 	'hide_new_canvas',
 	'hide_sequence_footer',
 	'quiz_safe_mode',
@@ -24,10 +28,6 @@ const syncedSubOptions = [
 	'todo_timeframe',
 
 	'relative_dues',
-	'card_overdues',
-	'card_future_dues',
-	'card_overdue_always_red',
-	'hide_completed_cards',
 	'course_nickname_font_size',
 	'course_id_font_size',
 	// "todo_overdues",
@@ -398,7 +398,6 @@ function setupTimeframeSelect(initial) {
 function setupNavColorSelects() {
 	const container = document.getElementById('nav-colors')
 	const selects = new Map()
-	const swatch = (name) => NAV_COLORS[name] || 'transparent'
 
 	NAV_TABS.forEach(({ tab, label }) => {
 		const row = document.createElement('div')
@@ -422,11 +421,7 @@ function setupNavColorSelects() {
 			select.style.backgroundColor = NAV_COLORS[select.value] || ''
 			select.style.color = NAV_COLORS[select.value] ? '#212529' : ''
 		}
-		const dot = document.createElement('span')
-		dot.className = 'nav-color-swatch'
-		dot.setAttribute('aria-hidden', 'true')
 		select.addEventListener('change', () => {
-			dot.style.background = swatch(select.value)
 			paint()
 			chrome.storage.sync.get('nav_tab_colors', (sync) => {
 				const colors = { ...sync.nav_tab_colors }
@@ -435,15 +430,14 @@ function setupNavColorSelects() {
 				chrome.storage.sync.set({ nav_tab_colors: colors })
 			})
 		})
-		row.append(text, select, dot)
+		row.append(text, select)
 		container.append(row)
-		selects.set(tab, { select, dot, paint })
+		selects.set(tab, { select, paint })
 	})
 
 	function render(colors) {
-		selects.forEach(({ select, dot, paint }, tab) => {
+		selects.forEach(({ select, paint }, tab) => {
 			select.value = Object.hasOwn(NAV_COLORS, colors?.[tab]) ? colors[tab] : 'None'
-			dot.style.background = swatch(select.value)
 			paint()
 		})
 	}
@@ -606,7 +600,63 @@ function updateSubOptionsState(option, isOn) {
 	setSubOptionsDisabled(subOptions, !isOn)
 }
 
+function setupInfoBubblePositioning() {
+	const bubbles = Array.from(document.querySelectorAll('.cr-info-bubble'))
+	const edgePadding = 12
+	const gap = 8
+
+	function positionBubble(bubble) {
+		const tooltip = bubble.querySelector('.cr-info-bubble-text')
+		if (!tooltip) return
+
+		const bubbleRect = bubble.getBoundingClientRect()
+		const tooltipRect = tooltip.getBoundingClientRect()
+		const viewportWidth = document.documentElement.clientWidth || window.innerWidth
+		const viewportHeight = document.documentElement.clientHeight || window.innerHeight
+		const maxLeft = Math.max(edgePadding, viewportWidth - tooltipRect.width - edgePadding)
+		const left = Math.min(
+			maxLeft,
+			Math.max(
+				edgePadding,
+				bubbleRect.left + (bubbleRect.width - tooltipRect.width) / 2,
+			),
+		)
+		const spaceAbove = bubbleRect.top - edgePadding - gap
+		const spaceBelow = viewportHeight - bubbleRect.bottom - edgePadding - gap
+		let top
+
+		if (spaceAbove >= tooltipRect.height) {
+			top = bubbleRect.top - tooltipRect.height - gap
+		} else if (spaceBelow >= tooltipRect.height) {
+			top = bubbleRect.bottom + gap
+		} else if (spaceAbove >= spaceBelow) {
+			top = bubbleRect.top - tooltipRect.height - gap
+		} else {
+			top = bubbleRect.bottom + gap
+		}
+
+		const maxTop = Math.max(edgePadding, viewportHeight - tooltipRect.height - edgePadding)
+		top = Math.min(maxTop, Math.max(edgePadding, top))
+		tooltip.style.left = `${Math.round(left)}px`
+		tooltip.style.top = `${Math.round(top)}px`
+	}
+
+	bubbles.forEach((bubble) => {
+		bubble.addEventListener('mouseenter', () => positionBubble(bubble))
+		bubble.addEventListener('focus', () => positionBubble(bubble))
+	})
+
+	const repositionOpenBubbles = () => {
+		bubbles.forEach((bubble) => {
+			if (bubble.matches(':hover, :focus')) positionBubble(bubble)
+		})
+	}
+	window.addEventListener('resize', repositionOpenBubbles)
+	window.addEventListener('scroll', repositionOpenBubbles, true)
+}
+
 function setup() {
+	setupInfoBubblePositioning()
 	const menu = {
 		switches: syncedSwitches,
 		checkboxes: [
@@ -616,10 +666,6 @@ function setup() {
 
 			'todo_full_height',
 
-			'card_overdues',
-			'card_future_dues',
-			'card_overdue_always_red',
-			'hide_completed_cards',
 			// "todo_overdues",
 
 			'todo_separate_scrollbar',
