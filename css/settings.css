@@ -333,6 +333,30 @@ button:active {
 	gap: 5px;
 	margin-top: 2px;
 }
+.progress-display-toggle {
+	align-items: center;
+	gap: 8px;
+}
+.progress-display-toggle input {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	opacity: 0;
+}
+.progress-display-toggle .slider {
+	margin-left: auto;
+}
+.progress-display-toggle input:focus-visible ~ .slider .sliderbg {
+	outline: 2px solid var(--settings-link);
+	outline-offset: 2px;
+}
+.progress-display-toggle input:not(:checked) ~ .slider .sliderknob {
+	background-color: var(--settings-muted);
+}
+.progress-display-toggle input:checked ~ .slider .sliderknob {
+	transform: translate(18px);
+	background-color: var(--settings-success-accent);
+}
 .card-date-format {
 	align-items: center;
 	gap: 8px;
@@ -439,28 +463,6 @@ h2 {
 }
 .sub-text {
 	font-size: 12px;
-	color: var(--settings-text);
-}
-#todo_progress_rings {
-	font-size: 12px;
-	background: var(--inputbg);
-	color: var(--settings-text);
-	border: none;
-	border-radius: 7px;
-	padding: 6px 8px;
-	font-family: inherit;
-	width: 100%;
-	box-sizing: border-box;
-	margin-top: 2px;
-	color-scheme: inherit;
-}
-#todo_progress_rings option {
-	background: var(--settings-bg);
-	color: var(--settings-text);
-}
-#todo_progress_rings option:checked,
-#todo_progress_rings option:hover {
-	background: var(--settings-input);
 	color: var(--settings-text);
 }
 #todo_timeframe {

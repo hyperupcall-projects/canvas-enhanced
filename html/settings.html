@@ -1314,17 +1314,13 @@
 					</div>
 					<div class="sub-options">
 						<!-- Frequently-changed options stay visible; rarer ones live in the collapsible "More options" section below -->
-						<div
-							class="sub-option"
-							style="flex-direction: column; align-items: stretch; gap: 4px"
-						>
-							<label for="todo_progress_rings" class="sub-text">Progress display</label>
-							<select id="todo_progress_rings" name="todo_progress_rings">
-								<option value="none">None</option>
-								<option value="rings">Rings</option>
-								<option value="rainbow">Rainbow</option>
-								<option value="lines">Multiple lines</option>
-							</select>
+						<div class="sub-option progress-display-toggle">
+							<input type="checkbox" id="todo_progress_rings" name="todo_progress_rings" />
+							<label for="todo_progress_rings" class="sub-text">Show progress display</label>
+							<label class="slider" for="todo_progress_rings" aria-hidden="true">
+								<span class="sliderknob"></span>
+								<span class="sliderbg"></span>
+							</label>
 						</div>
 						<div
 							class="sub-option"

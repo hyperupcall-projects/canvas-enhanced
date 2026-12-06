@@ -325,18 +325,13 @@ function normalizeProgressRingMode(value) {
 	return ['none', 'rings', 'rainbow', 'lines'].includes(value) ? value : 'rings'
 }
 
-function setupProgressRingsSelect(initial) {
+function setupProgressDisplayToggle(initial) {
 	const el = document.querySelector('#todo_progress_rings')
 	if (!el) return
 	const value = normalizeProgressRingMode(initial)
-	el.value = value
-	if (initial !== undefined && initial !== value) {
-		chrome.storage.sync.set({ todo_progress_rings: value })
-	}
+	el.checked = value !== 'none'
 	el.addEventListener('change', function () {
-		chrome.storage.sync.set({
-			todo_progress_rings: normalizeProgressRingMode(this.value),
-		})
+		chrome.storage.sync.set({ todo_progress_rings: this.checked })
 	})
 }
 
@@ -681,7 +676,7 @@ function setup() {
 
 			{
 				identifier: 'todo_progress_rings',
-				setup: (initial) => setupProgressRingsSelect(initial),
+				setup: (initial) => setupProgressDisplayToggle(initial),
 			},
 			{
 				identifier: 'todo_timeframe',
