@@ -1040,6 +1040,61 @@ const themes = [
 			'photo-1517361265-3bd77c6f1689',
 		],
 	},
+	{
+		title: 'Penguin',
+		light: [
+			'#f7fbfd',
+			'#eef6fa',
+			'#e0edf4',
+			'#8fa8b8',
+			'#0d1b26',
+			'#263a4a',
+			'#3f5868',
+			'#0b5d8a',
+			'#0e2233',
+			'#eef6fa',
+		],
+		dark: [
+			'#07121b',
+			'#0d1c27',
+			'#152a38',
+			'#365364',
+			'#eef7fc',
+			'#cfe2ee',
+			'#a3bccb',
+			'#7cc7f0',
+			'#0a1a26',
+			'#eef7fc',
+		],
+		card_colors: [
+			'#1f5f8a',
+			'#0d3b57',
+			'#8a5a12',
+			'#2e6f6a',
+			'#4a3f7a',
+			'#3f5f7a',
+			'#7a3a4a',
+		],
+		// The first photo is also the theme's preview.
+		photos: [
+			// Photo by Ian Parker: https://unsplash.com/photos/ihByWVBKIPY
+			'photo-1517784120905-d9f8d5aced1a',
+			// Photo by Atlas Kadrów: https://unsplash.com/photos/4m93a-sZsDs
+			'photo-1541336528065-8f1fdc435835',
+			// Photo by Derek Oyen: https://unsplash.com/photos/3Xd5j9-drDA
+			'photo-1551415923-a2297c7fda79',
+			// Photo by Paul Carroll: https://unsplash.com/photos/Tz3A1ByTkq0
+			'photo-1551986781-2f5b76ad4a88',
+			// Photo by Uriel Soberanes: https://unsplash.com/photos/oQbyh3VKHnM
+			'photo-1541894057-5b49aa61d02b',
+			// Photo by Paul Carroll: https://unsplash.com/photos/eA_Da4OfNTU
+			'photo-1551986782-166d45f9de1b',
+			// Photo by Ian Parker: https://unsplash.com/photos/ptcOlmmtb8w
+			'photo-1517784541475-54f13a036167',
+			// Photo by Jason Row: https://unsplash.com/photos/GSLrIhmiVfo
+			'photo-1547454876-9c75be28f80d',
+		],
+	},
 ]
 
 // Palettes that earlier versions saved for the themes above. Saved presets
