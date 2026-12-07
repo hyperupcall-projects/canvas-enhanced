@@ -5694,30 +5694,26 @@ Quiz safe mode banner (pre-quiz pages only).
 Shows an info box explaining the extension hasn't been approved by all teachers,
 with a toggle for Quiz Safe Mode and a "Don't show again" button.
 */
-function setupQuizSafeModeBanner() {
+async function setupQuizSafeModeBanner() {
 	if (!isQuizPreTakePage()) return
-	if (document.getElementById('canvasrefined-quiz-safe-banner')) return
+	const dismissalKey = 'quiz_safe_mode_reminder_dismissed'
+	if (options[dismissalKey] === true) return
 
-	chrome.storage.local.get('quiz_safe_mode_reminder_dismissed', (local) => {
-		if (local && local.quiz_safe_mode_reminder_dismissed === true) return
-		chrome.storage.sync.get('quiz_safe_mode', (sync) => {
-			const safeModeOn = sync && sync.quiz_safe_mode === true
-			injectQuizSafeModeBanner(safeModeOn)
-		})
-	})
-}
+	try {
+		const local = await chrome.storage.local.get(dismissalKey)
+		if (local[dismissalKey] === true) return
+	} catch (error) {
+		console.warn('Canvas Enhanced could not read the quiz reminder preference.', error)
+	}
 
-function injectQuizSafeModeBanner(safeModeOn) {
-	// Only inject into a real Canvas content container — never <body>, which
-	// would place the banner outside the content area if it renders too early.
-	const findContainer = () =>
-		document.querySelector('.ic-Layout-contentMain') ||
-		document.querySelector('#content') ||
-		document.querySelector('#main')
-
-	const insertInto = (container) => {
+	const tryInsertBanner = () => {
+		if (!isQuizPreTakePage() || document.getElementById('canvasrefined-quiz-safe-banner'))
+			return true
+		const container =
+			document.querySelector('.ic-Layout-contentMain') ||
+			document.querySelector('#content') ||
+			document.querySelector('#main')
 		if (!container) return false
-		if (document.getElementById('canvasrefined-quiz-safe-banner')) return true
 
 		const banner = makeElement(
 			'div',
@@ -5747,7 +5743,7 @@ function injectQuizSafeModeBanner(safeModeOn) {
 			className: 'canvasrefined-quiz-safe-toggle',
 		})
 		const checkbox = makeElement('input', toggleWrap, { type: 'checkbox' })
-		checkbox.checked = !!safeModeOn
+		checkbox.checked = options.quiz_safe_mode === true
 		checkbox.addEventListener('change', () => {
 			chrome.storage.sync.set({ quiz_safe_mode: checkbox.checked })
 			// The storage.onChanged listener (applyOptionsChanges) reloads quiz pages.
@@ -5764,22 +5760,37 @@ function injectQuizSafeModeBanner(safeModeOn) {
 			title:
 				'Hides this reminder permanently. You can still toggle Quiz Safe Mode in the extension settings page.',
 		})
-		dismissBtn.addEventListener('click', () => {
-			chrome.storage.local.set({ quiz_safe_mode_reminder_dismissed: true })
-			banner.remove()
+		dismissBtn.addEventListener('click', async () => {
+			dismissBtn.disabled = true
+			const dismissal = { [dismissalKey]: true }
+			try {
+				// Keep the dismissal stored locally even when browser sync is unavailable.
+				await Promise.any([
+					chrome.storage.local.set(dismissal),
+					chrome.storage.sync.set(dismissal),
+				])
+				banner.remove()
+			} catch (error) {
+				console.warn(
+					'Canvas Enhanced could not save the quiz reminder preference.',
+					error,
+				)
+				dismissBtn.textContent = "Couldn't save. Try again"
+				dismissBtn.disabled = false
+			}
 		})
 
 		return true
 	}
 
-	if (insertInto(findContainer())) return
+	if (tryInsertBanner()) return
 
-	// Content container not ready yet; wait for it (never fall back to <body>).
-	const obs = new MutationObserver(() => {
-		if (insertInto(findContainer())) obs.disconnect()
+	// Canvas can render the content area after the script starts.
+	const observer = new MutationObserver(() => {
+		if (tryInsertBanner()) observer.disconnect()
 	})
-	obs.observe(document.documentElement, { childList: true, subtree: true })
-	setTimeout(() => obs.disconnect(), 15000)
+	observer.observe(document.documentElement, { childList: true, subtree: true })
+	setTimeout(() => observer.disconnect(), 15000)
 }
 
 // =============================================================================
