@@ -977,6 +977,12 @@ function applyOptionsChanges(changes) {
 			case 'gpa_what_if':
 				refreshGpaWhatIfMode()
 				break
+			case 'grade_analytics':
+				watchGradeAnalytics()
+				break
+			case 'grade_analytics_sticky':
+				scheduleGradeAnalyticsSync()
+				break
 			case 'gpa_calc_bounds':
 			case 'gpa_threshold_mode':
 			case 'gpa_course_bounds':
@@ -4765,7 +4771,7 @@ function percentToLetterGrade(percent, courseId) {
 	)
 }
 
-// Shared by letter-grade calculations and the analytics chart's grade zones.
+// Shared by letter-grade calculations and both analytics charts.
 function getGradeThresholds(courseId) {
 	const shared = options.gpa_calc_bounds
 	const custom =
@@ -7020,26 +7026,10 @@ function getNextPageUrl(linkHeader) {
 }
 
 // ===================== Grade Analytics =====================
-// On course grades pages, adds an "Analytics" toggle in the native course nav that shows
-// a panel with a score-distribution doughnut, an overall-grade-over-time
-// line chart, and a final-grade calculator.
-// Data comes from the Canvas API with the user's session, so it
-// matches the numbers on the page. Charts are hand-drawn on <canvas> so the
-// extension needs no CDN/library and no chart library dependency.
+// The Grades panel charts the scores from Canvas's grades table and
+// provides a What-If scenario and final-grade calculator.
 
-const GA_BUCKETS = [
-	{ label: '90+', min: 90, max: Infinity, color: '#16a34a' },
-	{ label: '80-89', min: 80, max: 90, color: '#4ade80' },
-	{ label: '70-79', min: 70, max: 80, color: '#facc15' },
-	{ label: '60-69', min: 60, max: 70, color: '#fb923c' },
-	{ label: '50-59', min: 50, max: 60, color: '#f87171' },
-	{ label: '40-49', min: 40, max: 50, color: '#ef4444' },
-	{ label: '30-39', min: 30, max: 40, color: '#dc2626' },
-	{ label: '20-29', min: 20, max: 30, color: '#b91c1c' },
-	{ label: '10-19', min: 10, max: 20, color: '#991b1b' },
-	{ label: '0-9', min: 0, max: 10, color: '#7f1d1d' },
-]
-const GA_UNGRADED_COLOR = '#6b7280'
+const GA_UNGRADED_COLOR = '#d1d5db'
 const GA_GRADE_COLORS = {
 	'A+': '#93c5fd',
 	A: '#3b82f6',
@@ -7047,13 +7037,13 @@ const GA_GRADE_COLORS = {
 	'B+': '#86efac',
 	B: '#22c55e',
 	'B-': '#166534',
-	'C+': '#facc15',
+	'C+': '#fde047',
 	C: '#facc15',
-	'C-': '#facc15',
-	'D+': '#ef4444',
+	'C-': '#eab308',
+	'D+': '#f87171',
 	D: '#ef4444',
-	'D-': '#ef4444',
-	F: '#9ca3af',
+	'D-': '#dc2626',
+	F: '#991b1b',
 }
 
 // Solid letter-grade bands, clipped to the current Y range. Use the same
@@ -7091,17 +7081,6 @@ function setGradeAnalyticsOpenState(open) {
 	chrome.storage.local.set({ [GA_OPEN_KEY]: open })
 }
 
-const GA_FIT_Y_KEY = 'grade_analytics_fit_y'
-
-async function getGradeAnalyticsFitY() {
-	const result = await chrome.storage.local.get(GA_FIT_Y_KEY)
-	return result[GA_FIT_Y_KEY] ?? false
-}
-
-function setGradeAnalyticsFitY(fit) {
-	chrome.storage.local.set({ [GA_FIT_Y_KEY]: fit })
-}
-
 // Final-grade calculator settings, stored per course so each course's final
 // weight and goal survive reloads: { weight, target, show }. The needed
 // score itself is never stored — it's always recomputed against the live
@@ -7129,20 +7108,18 @@ function saveGaCalcSettings() {
 
 let gaObserver = null
 let gaOpen = false // panel open on this page view
-let gaFitY = false // scale the line chart Y axis to fit the data
 let gaImagineIf = false // "What-If mode" enabled on this page view (never persisted — always off on load)
 let gaScenario = null // What-If working copy of groups + assignments
 let gaIfCounter = 0 // unique ids for user-added groups/assignments
-let gaOriginalFinalHtml = null // Total row's original grade span innerHTML, for restore
 let gaTab = 'overview' // active panel tab: "overview" | "calc"
 let gaCalc = null // final-grade calculator settings for this course
-let gaCourseId = null // course whose data is cached
+let gaCourseId = null // course whose data is loaded or loading
 let gaData = null // computed data for the current course
-let gaLoading = false
+let gaLoading = null // AbortController for the pending table lookup
 let gaChartObserver = null // ResizeObserver: redraws charts once their boxes gain a real size
 
 function gradeAnalyticsActive() {
-	return isGradesPage() && !quizSafeModeActive()
+	return options.grade_analytics !== false && isGradesPage() && !quizSafeModeActive()
 }
 
 // Grades data is read straight from the #grades_summary table the page
@@ -7150,7 +7127,7 @@ function gradeAnalyticsActive() {
 // assignments populate instantly, and the numbers always match what the user
 // sees (grading periods, unposted grades, etc.). Waits briefly for the table
 // to appear on SPA navigations.
-function gaWaitForGradesTable(timeoutMs = 15000) {
+function gaWaitForGradesTable(signal, timeoutMs = 15000) {
 	return new Promise((resolve, reject) => {
 		const ready = () => {
 			const table = document.querySelector('#grades_summary')
@@ -7162,16 +7139,25 @@ function gaWaitForGradesTable(timeoutMs = 15000) {
 			return
 		}
 		const started = Date.now()
+		const stop = () => {
+			clearInterval(timer)
+			signal.removeEventListener('abort', abort)
+		}
+		const abort = () => {
+			stop()
+			resolve(null)
+		}
 		const timer = setInterval(() => {
 			const table = ready()
 			if (table) {
-				clearInterval(timer)
+				stop()
 				resolve(table)
 			} else if (Date.now() - started > timeoutMs) {
-				clearInterval(timer)
+				stop()
 				reject(new Error('grades table not found on this page'))
 			}
 		}, 250)
+		signal.addEventListener('abort', abort, { once: true })
 	})
 }
 
@@ -7189,27 +7175,22 @@ function watchGradeAnalytics() {
 	// shows the previous course's charts.
 	const courseId = getCurrentCourseId()
 	if (gaCourseId !== null && gaCourseId !== courseId) {
-		gaData = null
-		gaCourseId = null
-		gaCalc = null // per-course final-calculator settings
 		removeGradeAnalyticsPanel()
 	}
+	if (!gaImagineIf) gaClearImagineUI()
 	if (!gaObserver) {
 		// Canvas re-renders the left nav and content area during SPA
 		// navigation; the observer keeps the panel placed.
 		gaObserver = new MutationObserver(() => scheduleGradeAnalyticsSync())
 		gaObserver.observe(document.documentElement, { childList: true, subtree: true })
 	}
+	const observer = gaObserver
 	scheduleGradeAnalyticsSync()
-	// Restore the open/closed state and Y-axis preference the user last
-	// chose, then inject the panel below the Print Grades header.
-	Promise.all([
-		getGradeAnalyticsOpenState(),
-		getGradeAnalyticsFitY(),
-		getGaCalcSettings(courseId),
-	]).then(([open, fit, calc]) => {
+	// Restore the panel and calculator preferences below the Print Grades header.
+	Promise.all([getGradeAnalyticsOpenState(), getGaCalcSettings(courseId)]).then(([open, calc]) => {
+		if (gaObserver !== observer || getCurrentCourseId() !== courseId || !gradeAnalyticsActive())
+			return
 		gaOpen = open
-		gaFitY = fit
 		gaCalc = calc
 		const panel = ensureGradeAnalyticsPanel()
 		if (panel) applyGaCalcState(panel)
@@ -7231,12 +7212,11 @@ function syncGradeAnalyticsUI() {
 	if (!gradeAnalyticsActive()) return
 	const panel = ensureGradeAnalyticsPanel()
 	if (!panel) return
-	// What-If: Canvas re-renders can wipe the overwritten Total block or
-	// swap in a new grades table (grading-period switch) — reapply, and
-	// rebuild the scenario when the table's rows changed.
+	// Canvas re-renders can wipe the What-If editors or swap in a new
+	// grades table, so reconcile the scenario and refresh its grade.
 	if (gaImagineIf) {
 		gaRenderImagineIf()
-		gaApplyImagineTotal()
+		gaUpdateImagineGrades()
 	}
 	// Self-heal: the one-shot render after data loads can be a no-op when the
 	// panel was created before Canvas finished laying out the page (zero-size
@@ -7254,14 +7234,18 @@ function syncGradeAnalyticsUI() {
 
 function removeGradeAnalyticsPanel() {
 	gaOpen = false
+	gaImagineIf = false
+	gaScenario = null
+	gaCalc = null
+	gaCourseId = null
+	gaData = null
+	gaLoading?.abort()
+	gaLoading = null
 	if (gaChartObserver) {
 		gaChartObserver.disconnect()
 		gaChartObserver = null
 	}
-	// Never leave a hypothetical Total or inline editors behind when the
-	// panel goes away.
 	gaClearImagineUI()
-	gaRestoreImagineTotal()
 	document.getElementById('canvasrefined-grade-analytics')?.remove()
 }
 
@@ -7297,6 +7281,7 @@ function applyGradeAnalyticsImagineState(panel) {
 function ensureGradeAnalyticsPanel() {
 	let panel = document.getElementById('canvasrefined-grade-analytics')
 	const anchor = document.getElementById('print-grades-container')
+	const sticky = options.grade_analytics_sticky === true
 	if (panel && panel.isConnected) {
 		// Canvas re-renders can shift the anchor or our position; keep the
 		// panel directly after #print-grades-container at all times.
@@ -7307,19 +7292,21 @@ function ensureGradeAnalyticsPanel() {
 		// after this panel was first created.
 		applyGradeAnalyticsOpenState(panel)
 		applyGradeAnalyticsImagineState(panel)
+		panel.classList.toggle('canvasrefined-ga-sticky', sticky)
 		return panel
 	}
 	const container = anchor || findContentContainer()
 	if (!container) return null
 	panel = document.createElement('div')
 	panel.id = 'canvasrefined-grade-analytics'
+	panel.classList.toggle('canvasrefined-ga-sticky', sticky)
 	if (anchor) {
 		anchor.insertAdjacentElement('afterend', panel)
 	} else {
 		// Fallback: top of the content container until the anchor renders.
 		container.insertBefore(panel, container.firstChild)
 	}
-	panel.style.cssText = `margin:18px 0;padding:16px;border:1px solid color-mix(in srgb, var(--bcborders) 75%, transparent);border-radius:10px;background-color:var(--bcbackground-0);color:var(--bctext-0);font-family:"Lato","Helvetica Neue",Helvetica,Arial,sans-serif;box-sizing:border-box;`
+	panel.style.cssText = `margin:18px 0;padding:16px;border:1px solid color-mix(in srgb, var(--bcborders) 75%, transparent);border-radius:10px;background-color:var(--bcbackground-0,#fff);color:var(--bctext-0);font-family:"Lato","Helvetica Neue",Helvetica,Arial,sans-serif;box-sizing:border-box;`
 	panel.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;">
             <h2 style="margin:0;font-size:18px;color:var(--bctext-0);">Grade Analytics</h2>
@@ -7334,17 +7321,12 @@ function ensureGradeAnalyticsPanel() {
         </div>
         <div id="canvasrefined-ga-tab-overview">
         <div id="canvasrefined-ga-stats" style="display:none;flex-wrap:wrap;gap:10px;margin-bottom:14px;"></div>
-        <div id="canvasrefined-ga-charts" style="display:none;gap:24px;flex-wrap:wrap;">
-            <div id="canvasrefined-ga-box-pie" style="flex:1 1 calc(33.333% - 8px);min-width:0;">
-                <h3 style="margin:0 0 8px;font-size:14px;color:var(--bctext-0);">Score distribution (graded assignments)</h3>
-                <div style="position:relative;height:280px;"><canvas id="canvasrefined-ga-pie"></canvas><div id="canvasrefined-ga-pie-tip" style="position:absolute;display:none;pointer-events:none;background:var(--bcbackground-1);color:var(--bctext-0);border:1px solid var(--bcborders);border-radius:6px;padding:6px 10px;font-size:12px;z-index:10;white-space:nowrap;"></div></div>
+        <div id="canvasrefined-ga-charts" style="display:none;gap:24px;">
+            <div id="canvasrefined-ga-box-line" style="flex:1;min-width:0;position:relative;height:180px;">
+                <canvas id="canvasrefined-ga-line" role="img" aria-label="Grade timeline"></canvas><div id="canvasrefined-ga-line-tip" style="position:absolute;display:none;pointer-events:none;background:var(--bcbackground-1);color:var(--bctext-0);border:1px solid var(--bcborders);border-radius:6px;padding:8px 10px;font-size:12px;z-index:20;max-width:260px;box-shadow:0 4px 14px rgba(0,0,0,0.25);"></div>
             </div>
-            <div id="canvasrefined-ga-box-line" style="flex:1 1 calc(66.666% - 16px);min-width:0;">
-                <div style="display:flex;align-items:center;gap:10px;margin:0 0 8px;">
-                    <h3 style="margin:0;font-size:14px;color:var(--bctext-0);">Overall grade over time</h3>
-                    <label for="canvasrefined-ga-fity" style="margin-left:auto;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--bctext-1);cursor:pointer;user-select:none;"><input type="checkbox" id="canvasrefined-ga-fity"> Fit Y axis</label>
-                </div>
-                <div style="position:relative;height:280px;"><canvas id="canvasrefined-ga-line"></canvas><div id="canvasrefined-ga-line-tip" style="position:absolute;display:none;pointer-events:none;background:var(--bcbackground-1);color:var(--bctext-0);border:1px solid var(--bcborders);border-radius:6px;padding:8px 10px;font-size:12px;z-index:20;max-width:260px;box-shadow:0 4px 14px rgba(0,0,0,0.25);"></div></div>
+            <div id="canvasrefined-ga-box-pie" style="flex:0 0 180px;max-width:33.333%;min-width:0;position:relative;height:180px;">
+                <canvas id="canvasrefined-ga-pie" role="img" aria-label="Assignment grade distribution"></canvas><div id="canvasrefined-ga-pie-tip" style="position:absolute;display:none;pointer-events:none;background:var(--bcbackground-1);color:var(--bctext-0);border:1px solid var(--bcborders);border-radius:6px;padding:6px 10px;font-size:12px;z-index:10;white-space:nowrap;"></div>
             </div>
         </div>
         </div>
@@ -7367,7 +7349,6 @@ function ensureGradeAnalyticsPanel() {
     `
 	const toggleBtn = panel.querySelector('#canvasrefined-ga-toggle')
 	const imagineBtn = panel.querySelector('#canvasrefined-ga-imagine')
-	const fitYCheckbox = panel.querySelector('#canvasrefined-ga-fity')
 	const applyOpenState = () => applyGradeAnalyticsOpenState(panel)
 	toggleBtn.addEventListener('click', () => {
 		gaOpen = !gaOpen
@@ -7381,21 +7362,8 @@ function ensureGradeAnalyticsPanel() {
 	imagineBtn.addEventListener('click', () => {
 		gaImagineIf = !gaImagineIf
 		applyGradeAnalyticsImagineState(panel)
-		if (gaImagineIf) gaEnterImagineIf()
+		if (gaImagineIf) gaEnterImagineIf(panel)
 		else gaExitImagineIf()
-	})
-	// "Fit Y axis" scales the line chart's Y axis to the data instead of a
-	// fixed 0-100; the choice is remembered across pages via chrome.storage.
-	fitYCheckbox.checked = gaFitY
-	fitYCheckbox.addEventListener('change', () => {
-		gaFitY = fitYCheckbox.checked
-		setGradeAnalyticsFitY(gaFitY)
-		if (gaData) {
-			gaDrawLine(
-				panel.querySelector('#canvasrefined-ga-line'),
-				panel.querySelector('#canvasrefined-ga-line-tip'),
-			)
-		}
 	})
 	// Tab switching between the charts overview and the final calculator.
 	panel.querySelectorAll('[data-ga-tab]').forEach((btn) => {
@@ -7446,36 +7414,34 @@ function ensureGradeAnalyticsPanel() {
 async function loadGradeAnalytics() {
 	const courseId = getCurrentCourseId()
 	if (courseId == null) return
-	gaLoading = true
+	const lookup = new AbortController()
+	gaLoading = lookup
+	gaCourseId = courseId
 	const status = document.getElementById('canvasrefined-ga-status')
 	if (status) status.textContent = 'Reading grade data…'
 	try {
 		// Parse the grades table the page already rendered instead of hitting
 		// the paginated API — instant even for courses with hundreds of
 		// assignments, and always in sync with what the page shows.
-		const table = await gaWaitForGradesTable()
-		gaCourseId = courseId
+		const table = await gaWaitForGradesTable(lookup.signal)
+		if (lookup.signal.aborted) return
 		gaData = computeGradeAnalyticsFromPage(table)
-		gaLoading = false
 		// renderGradeAnalytics self-guards on panel existence and canvas
 		// size; if the panel isn't ready yet, the retry in
 		// ensureGradeAnalyticsPanel / syncGradeAnalyticsUI draws once it is.
 		renderGradeAnalytics()
 	} catch (err) {
+		if (lookup.signal.aborted) return
 		logError(err)
 		const s = document.getElementById('canvasrefined-ga-status')
 		if (s)
 			s.textContent =
 				'Grade Analytics failed to load: ' + (err && err.message ? err.message : err)
 	} finally {
-		gaLoading = false
+		if (gaLoading === lookup) gaLoading = null
 	}
 }
 
-// Parses one assignment row of #grades_summary into a plain record. The row
-// stashes the original posted score in a hidden "original_score" span (the
-// "original_points" span holds points EARNED, not possible), while points
-// possible is only in the "/ 15" span displayed after the grade.
 const GA_MONTH_NAMES = [
 	'jan',
 	'feb',
@@ -7491,28 +7457,28 @@ const GA_MONTH_NAMES = [
 	'dec',
 ]
 
-// Parse a due-date string from the grades table into sortable parts.
-// Handles "Sep 12", "Sep 12 at 11:59pm", "Sep 12 by 23:59" and
-// "Sep 12, 2024 at 11:59pm". Returns { mon, day, minutes } or null.
-function gaParseDueDate(due) {
-	const m = String(due || '')
-		.toLowerCase()
-		.match(
-			/([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:[^\d]+\d{4})?(?:[^\d]{0,8}?(\d{1,2}):(\d{2})\s*(am|pm)?)?/,
-		)
-	if (!m) return null
-	const mon = GA_MONTH_NAMES.indexOf(m[1])
-	if (mon < 0) return null
-	const day = parseInt(m[2], 10)
-	if (!isFinite(day) || day < 1 || day > 31) return null
-	let minutes = 0
-	if (m[3] !== undefined) {
-		let h = parseInt(m[3], 10)
-		minutes = h * 60 + parseInt(m[4], 10)
-		if (m[5] === 'pm' && h < 12) minutes += 720
-		if (m[5] === 'am' && h === 12) minutes = parseInt(m[4], 10)
-	}
-	return { mon, day, minutes }
+// Canvas omits the year for dates in the current year. Use UTC arithmetic
+// for the displayed dates so chart spacing is independent of browser time zone.
+function gaParseDueDate(due, currentYear) {
+	const text = due.toLowerCase().trim()
+	const date = text.match(
+		/\b([a-z]{3})[a-z]*\.?\s+(\d{1,2})\b(?:(?:,\s*|\s+)(\d{4})\b)?/,
+	)
+	if (!date) return null
+	const month = GA_MONTH_NAMES.indexOf(date[1])
+	if (month < 0) return null
+	const day = Number(date[2])
+	const year = Number(date[3] ?? currentYear)
+	const time = text
+		.slice(date.index + date[0].length)
+		.match(/\b(\d{1,2})(?::(\d{2})\s*(am|pm)?|\s*(am|pm))\b/)
+	let hour = Number(time?.[1] ?? 0)
+	const minute = Number(time?.[2] ?? 0)
+	const period = time?.[3] ?? time?.[4]
+	if (hour > 23 || minute > 59 || (period && (hour < 1 || hour > 12))) return null
+	if (period) hour = (hour % 12) + (period === 'pm' ? 12 : 0)
+	const timestamp = Date.UTC(year, month, day, hour, minute)
+	return new Date(timestamp).getUTCDate() === day ? timestamp : null
 }
 
 function gaParseNum(t) {
@@ -7526,10 +7492,13 @@ function gaParseNum(t) {
 	return isFinite(v) ? v : null
 }
 
+// Read the posted score from .original_score and the points possible from
+// the "/ 15" span after the grade or its separate numeric score.
 function gaParseAssignmentRow(tr) {
 	const q = (sel) => tr.querySelector(sel)
 	const titleLink = q('.title a')
-	const possibleText = q('.tooltip .grade + span')?.textContent || ''
+	const possible = q('.tooltip .grade + span.score_value + span') || q('.tooltip .grade + span')
+	const possibleText = possible?.textContent || ''
 	return {
 		title: (titleLink ? titleLink.textContent : q('th.title')?.textContent || '').trim(),
 		score: gaParseNum(q('.original_score')?.textContent),
@@ -7566,8 +7535,7 @@ function computeGradeAnalyticsFromPage(table) {
 	const totalMatch = totalText.match(/-?\d+(?:\.\d+)?/)
 	if (totalMatch) pageTotal = parseFloat(totalMatch[0])
 
-	// Rows are already listed in due-date order; skip the summary rows (they
-	// carry the student_assignment class too).
+	// Skip summary rows, which carry the student_assignment class too.
 	const rows = [...table.querySelectorAll('tr.student_assignment')]
 		.filter(
 			(tr) =>
@@ -7575,7 +7543,6 @@ function computeGradeAnalyticsFromPage(table) {
 		)
 		.map(gaParseAssignmentRow)
 
-	const counts = GA_BUCKETS.map(() => 0)
 	let ungraded = 0
 	const graded = []
 	for (const a of rows) {
@@ -7585,92 +7552,22 @@ function computeGradeAnalyticsFromPage(table) {
 			continue
 		} // unposted / unsubmitted
 		graded.push(a)
-		const pct = (a.score / a.points) * 100
-		const idx = GA_BUCKETS.findIndex((b) => pct >= b.min && pct < b.max)
-		counts[idx >= 0 ? idx : GA_BUCKETS.length - 1]++
 	}
 
-	// Sort graded work chronologically by due date before building the
-	// running-grade timeline. The chart and trend assume row order is
-	// chronological, but the grades table isn't guaranteed to be (it follows
-	// the course's assignment ordering, and users can re-sort it), which left
-	// the grade-history line jumping back and forth in time.
-	//
-	// Due strings have no year, so months are cyclic: a school-year course
-	// (Sep → May) and a calendar-year course (Jan → Dec) both count upward,
-	// just from different "year starts". Each candidate rotation r (month
-	// the year window starts at) maps a due month to (mon - r) mod 12; the
-	// rotation whose keys produce the least total backward drift in the
-	// table's row order wins, with ties going to the first dated row's
-	// month (which reproduces the chart's walking-month behavior on
-	// already-ordered data). This stays correct whether rows come in
-	// due-date order, a different sort order, or shuffled. Day-of-month and
-	// time break ties within a month; undated rows inherit their nearest
-	// dated neighbour's key (forward, then backward fill); equal keys keep
-	// their original relative order (stable sort).
-	const parsed = graded.map((a) => gaParseDueDate(a.dueTitle || a.due))
-	// Cost of a rotation = total backward drift it forces on the row order
-	// (sum of positive key drops between consecutive dated rows). Magnitude
-	// beats counting steps: a shuffle costs real months, a year-wrap costs
-	// ~11/12 of a cycle only if it's the wrong rotation.
-	const rotationCost = (r) => {
-		let cost = 0,
-			prev = null
-		for (const d of parsed) {
-			if (!d) continue
-			const k = (d.mon - r + 12) % 12
-			if (prev != null && k < prev) cost += prev - k
-			prev = k
-		}
-		return cost
+	const currentYear = new Date().getFullYear()
+	for (const a of graded) {
+		a.time = gaParseDueDate(a.dueTitle, currentYear) ?? gaParseDueDate(a.due, currentYear)
 	}
-	let bestRotation = 0,
-		bestCost = Infinity
-	for (let r = 0; r < 12; r++) {
-		const cost = rotationCost(r)
-		if (cost < bestCost) {
-			bestCost = cost
-			bestRotation = r
-		}
+	// Keep undated work in the running grade at the preceding dated row's
+	// position, or at the first available date for leading undated rows.
+	let previousTime = graded.find((a) => a.time != null)?.time ?? null
+	for (const a of graded) {
+		a.time ??= previousTime
+		previousTime = a.time
 	}
-	const firstDated = parsed.find((d) => d)
-	if (firstDated) {
-		const pref = firstDated.mon
-		// Re-scan for the preferred rotation on a cost tie.
-		for (let r = 0; r < 12; r++) {
-			if (rotationCost(r) === bestCost && r === pref) {
-				bestRotation = r
-				break
-			}
-		}
-	}
-	const keys = parsed.map((d) =>
-		d ? [(d.mon - bestRotation + 12) % 12, d.day, d.minutes] : null,
-	)
-	let lastKey = null
-	for (let i = 0; i < keys.length; i++) {
-		if (keys[i] == null) keys[i] = lastKey
-		else lastKey = keys[i]
-	}
-	let nextKey = null
-	for (let i = keys.length - 1; i >= 0; i--) {
-		if (keys[i] == null) keys[i] = nextKey
-		else nextKey = keys[i]
-	}
-	const order = graded
-		.map((_, i) => i)
-		.sort((x, y) => {
-			const kx = keys[x],
-				ky = keys[y]
-			if (!kx || !ky) return x - y
-			for (let j = 0; j < 3; j++) if (kx[j] !== ky[j]) return kx[j] - ky[j]
-			return x - y
-		})
-	const sortedGraded = order.map((i) => graded[i])
-	graded.length = 0
-	graded.push(...sortedGraded)
+	graded.sort((a, b) => a.time - b.time)
 
-	// Running overall grade, in the page's row order, using Canvas's own
+	// Running overall grade, in due-date order, using Canvas's own
 	// weighting algorithm (GradeCalculator): sum each group's pct × weight
 	// over groups that have graded work, then scale up to 100% only when
 	// those weights total less than 100 (weights over 100 are used raw and
@@ -7717,23 +7614,15 @@ function computeGradeAnalyticsFromPage(table) {
 			title: a.title,
 			score: a.score,
 			points: a.points,
-			pct: (a.score / a.points) * 100,
+			pct: (a.score * 100) / a.points,
 			grade,
 			due: a.due,
+			time: a.time,
 		}
 	})
 
 	const pcts = graded.map((a) => (a.score / a.points) * 100)
-	// Trend: change in the running overall grade over the last 5 graded
-	// assignments (or since the first, if fewer). Positive = climbing.
-	let trend = null
-	if (points.length >= 2) {
-		const from = points[Math.max(0, points.length - 1 - 5)].grade
-		const to = points[points.length - 1].grade
-		if (from != null && to != null) trend = to - from
-	}
 	return {
-		counts,
 		ungraded,
 		graded: graded.length,
 		avg: pcts.length ? pcts.reduce((s, p) => s + p, 0) / pcts.length : null,
@@ -7743,9 +7632,14 @@ function computeGradeAnalyticsFromPage(table) {
 				: points.length
 					? points[points.length - 1].grade
 					: null,
-		trend,
 		points,
 	}
+}
+
+function gaFormatGrade(pct) {
+	if (!Number.isFinite(pct)) return '-'
+	const letter = percentToLetterGrade(pct, getCurrentCourseId()) || 'F'
+	return `${pct.toFixed(2)}% (${gaEscHtml(letter)})`
 }
 
 // Stat cards row on the Overview tab. The optional "Grade goal" card appears
@@ -7759,22 +7653,6 @@ function renderGaStats() {
 	stats.style.display = 'flex'
 	const stat = (cap, val, color) =>
 		`<div style="padding:8px 14px;border-radius:8px;background:var(--bcbackground-1);"><div style="font-size:18px;font-weight:700;color:${color || 'var(--bctext-0)'};">${val}</div><div style="font-size:11px;text-transform:uppercase;color:var(--bctext-1);">${cap}</div></div>`
-	// Trend card: arrow + colored delta of the overall grade over the last 5
-	// graded assignments (green climbing, red falling, grey steady).
-	let trendVal = '-',
-		trendColor = 'var(--bctext-0)'
-	if (gaData.trend != null) {
-		if (gaData.trend > 0.05) {
-			trendVal = '\u25B2 +' + gaData.trend.toFixed(2) + '%'
-			trendColor = '#16a34a'
-		} else if (gaData.trend < -0.05) {
-			trendVal = '\u25BC ' + gaData.trend.toFixed(2) + '%'
-			trendColor = '#dc2626'
-		} else {
-			trendVal = '\u25BA ' + gaData.trend.toFixed(2) + '%'
-			trendColor = 'var(--bctext-1)'
-		}
-	}
 	// Grade goal card from the Final Calculator tab: the score needed on the
 	// final to hit the stored target grade.
 	let goalStat = ''
@@ -7800,15 +7678,18 @@ function renderGaStats() {
 		}
 		goalStat = stat('Final Exam', val, color)
 	}
-	stats.innerHTML =
-		stat(
-			'Overall grade',
-			gaData.current == null ? '-' : gaData.current.toFixed(2) + '%',
-		) +
-		stat('Grade trend (last 5)', trendVal, trendColor) +
+	const html =
+		stat('Overall grade', gaFormatGrade(gaData.current)) +
+		(gaImagineIf ? stat('What-If grade', gaFormatGrade(gaComputeImagineTotal())) : '') +
 		stat('Graded', gaData.graded) +
 		stat('Ungraded', gaData.ungraded) +
 		goalStat
+	// The grades observer also sees these cards. Skip identical writes so
+	// it settles after each scenario edit.
+	if (stats._gaStatsHtml !== html) {
+		stats._gaStatsHtml = html
+		stats.innerHTML = html
+	}
 }
 
 function renderGradeAnalytics() {
@@ -7821,8 +7702,6 @@ function renderGradeAnalytics() {
 
 	const charts = panel.querySelector('#canvasrefined-ga-charts')
 	charts.style.display = 'flex'
-	const fitYBox = panel.querySelector('#canvasrefined-ga-fity')
-	if (fitYBox) fitYBox.checked = gaFitY
 
 	gaDrawPie(
 		panel.querySelector('#canvasrefined-ga-pie'),
@@ -7978,25 +7857,53 @@ function gaShowTooltip(el, x, y, html) {
 	// Place the tooltip beside the cursor/point so it never covers the chart
 	// underneath; flip to the left side when the right edge is tight.
 	let left = x + 14
-	if (left + tw > parent.clientWidth) left = Math.max(0, x - tw - 14)
+	if (left + tw > parent.clientWidth) {
+		left = Math.max(Math.min(0, parent.clientWidth - tw), x - tw - 14)
+	}
 	let top = y - th / 2
 	top = Math.min(Math.max(0, top), Math.max(0, parent.clientHeight - th))
 	el.style.left = left + 'px'
 	el.style.top = top + 'px'
 }
 
+function gaGradeRange(min, max) {
+	if (max == null) return `${min}+`
+	if (Number.isInteger(min) && Number.isInteger(max)) return `${min}-${max - 1}`
+	return `${min}-<${max}`
+}
+
+function gaScoreDistribution(courseId, points, ungraded) {
+	const thresholds = getGradeThresholds(courseId).filter(
+		(grade, i, all) => i === 0 || grade.cutoff !== all[i - 1].cutoff,
+	)
+	const slices = thresholds.map(({ letter, cutoff }, i) => ({
+		label: `${letter} (${gaGradeRange(cutoff, thresholds[i - 1]?.cutoff)})`,
+		min: cutoff,
+		value: 0,
+		color: GA_GRADE_COLORS[letter] || GA_GRADE_COLORS.F,
+	}))
+	const lowest = thresholds.at(-1)
+	const below = {
+		label: lowest ? `F (<${lowest.cutoff})` : 'F',
+		value: 0,
+		color: GA_GRADE_COLORS.F,
+	}
+	for (const { pct } of points) {
+		const slice = slices.find(({ min }) => pct >= min) || below
+		slice.value++
+	}
+	return [...slices, below, { label: 'Ungraded', value: ungraded, color: GA_UNGRADED_COLOR }]
+}
+
 function gaDrawPie(canvas, tooltip) {
 	const size = gaSetupCanvas(canvas)
 	if (!size || !gaData) return
+	tooltip.style.display = 'none'
 	const { ctx, w, h } = size
 	const cx = w / 2,
 		cy = h / 2
 	const r = Math.max(10, Math.min(w, h) / 2 - 10)
-	const slices = GA_BUCKETS.map((b, i) => ({
-		label: b.label,
-		value: gaData.counts[i],
-		color: b.color,
-	})).concat([{ label: 'Ungraded', value: gaData.ungraded, color: GA_UNGRADED_COLOR }])
+	const slices = gaScoreDistribution(getCurrentCourseId(), gaData.points, gaData.ungraded)
 	const total = slices.reduce((s, x) => s + x.value, 0)
 	const arcs = []
 	if (total === 0) {
@@ -8054,7 +7961,7 @@ function gaDrawPie(canvas, tooltip) {
 				tooltip,
 				e.clientX - rect.left,
 				e.clientY - rect.top,
-				`<b>${hit.label}</b>: ${hit.value} assignment${hit.value === 1 ? '' : 's'}`,
+				`<b>${gaEscHtml(hit.label)}:</b> ${hit.value} total assignment${hit.value === 1 ? '' : 's'}`,
 			)
 		else tooltip.style.display = 'none'
 	}
@@ -8065,35 +7972,56 @@ function gaDrawPie(canvas, tooltip) {
 	canvas.addEventListener('mouseleave', canvas._gaLeave)
 }
 
+function gaTimeTicks(first, last, plotWidth) {
+	if (first == null) return []
+	const minute = 60_000
+	const hour = 60 * minute
+	const day = 24 * hour
+	const span = last - first
+	const unit = span >= 2 * day ? day : span >= 2 * hour ? hour : minute
+	const intervals = Math.max(1, Math.floor(plotWidth / 90))
+	const step = Math.max(unit, Math.ceil(span / (intervals * unit)) * unit)
+	const format = new Intl.DateTimeFormat(undefined, {
+		timeZone: 'UTC',
+		month: 'short',
+		day: 'numeric',
+		...(span > 0 && span < 2 * day ? { hour: 'numeric', minute: '2-digit' } : {}),
+		...(span >= 365 * day ? { year: '2-digit' } : {}),
+	})
+	const times = []
+	for (let time = Math.ceil(first / step) * step; time <= last; time += step) {
+		times.push(time)
+	}
+	if (!times.length) times.push(first)
+	return times.map((time) => ({ time, label: format.format(time) }))
+}
+
 function gaDrawLine(canvas, tooltip) {
 	const size = gaSetupCanvas(canvas)
 	if (!size || !gaData) return
 	const pts = gaData.points
 	const { ctx, w, h } = size
-	const pad = { l: 38, r: 12, t: 12, b: 26 }
 	const text = getComputedStyle(document.body).color || '#666'
 	ctx.font = '11px Lato, sans-serif'
-	// Y axis: fixed 0-100 by default, or scaled to fit the data when the user
-	// toggled "Fit Y axis" (persisted in chrome.storage.local).
+	// Fit the grades with room around the extremes and a visible range for
+	// flat or nearly flat grades.
 	let yMin = 0,
 		yMax = 100
-	if (gaFitY) {
-		const vals = pts.map((p) => p.grade).filter((v) => v != null)
-		if (vals.length) {
-			const lo = Math.min(...vals),
-				hi = Math.max(...vals)
-			if (hi - lo < 1e-9) {
-				yMin = Math.max(0, lo - 5)
-				yMax = hi + 5
-			} else {
-				const margin = (hi - lo) * 0.1
-				yMin = Math.max(0, lo - margin)
-				yMax = hi + margin
-			}
-			if (yMax - yMin < 1) yMax = yMin + 1
-		}
+	const values = pts.map((p) => p.grade).filter(Number.isFinite)
+	if (values.length) {
+		const lo = Math.min(...values)
+		const hi = Math.max(...values)
+		const margin = hi - lo < 1e-9 ? 5 : (hi - lo) * 0.1
+		yMin = lo < 0 ? lo - margin : Math.max(0, lo - margin)
+		yMax = Math.max(yMin + 1, hi + margin)
 	}
 	const decimals = yMax - yMin <= 1 ? 2 : yMax - yMin <= 10 ? 1 : 0
+	const yLabel = (v) => v.toFixed(decimals) + '%'
+	const yLabelWidth = Math.max(
+		ctx.measureText(yLabel(yMin)).width,
+		ctx.measureText(yLabel(yMax)).width,
+	)
+	const pad = { l: Math.max(38, Math.ceil(yLabelWidth) + 8), r: 12, t: 12, b: 26 }
 	const drawGrid = () => {
 		ctx.font = '11px Lato, sans-serif'
 		ctx.textAlign = 'right'
@@ -8108,9 +8036,14 @@ function gaDrawLine(canvas, tooltip) {
 			ctx.lineTo(w - pad.r, y)
 			ctx.stroke()
 			ctx.fillStyle = text
-			ctx.fillText(v.toFixed(decimals) + '%', pad.l - 6, y)
+			ctx.fillText(yLabel(v), pad.l - 6, y)
 		}
 	}
+	if (canvas._gaHover) {
+		canvas.removeEventListener('mousemove', canvas._gaHover)
+		canvas.removeEventListener('mouseleave', canvas._gaLeave)
+	}
+	tooltip.style.display = 'none'
 	if (pts.length === 0) {
 		drawGrid()
 		ctx.fillStyle = text
@@ -8118,11 +8051,12 @@ function gaDrawLine(canvas, tooltip) {
 		ctx.fillText('No graded assignments yet', w / 2, h / 2)
 		return
 	}
-	const X = (i) =>
-		pad.l +
-		(pts.length === 1
-			? (w - pad.l - pad.r) / 2
-			: (i / (pts.length - 1)) * (w - pad.l - pad.r))
+	const firstTime = pts[0].time
+	const lastTime = pts[pts.length - 1].time
+	const span = lastTime - firstTime
+	const plotWidth = w - pad.l - pad.r
+	const X = (time) => pad.l + plotWidth * (span > 0 ? (time - firstTime) / span : 0.5)
+	const ticks = gaTimeTicks(firstTime, lastTime, plotWidth)
 	const Y = (v) =>
 		pad.t +
 		(1 - (Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * (h - pad.t - pad.b)
@@ -8135,13 +8069,13 @@ function gaDrawLine(canvas, tooltip) {
 		ctx.globalAlpha = 0.3
 		zones.forEach(({ bottom, top, color }) => {
 			ctx.fillStyle = color
-			ctx.fillRect(pad.l, Y(top), w - pad.l - pad.r, Y(bottom) - Y(top))
+			ctx.fillRect(pad.l, Y(top), plotWidth, Y(bottom) - Y(top))
 		})
 		ctx.globalAlpha = 1
 		drawGrid()
 		ctx.beginPath()
 		pts.forEach((p, i) => {
-			const x = X(i),
+			const x = X(p.time),
 				y = Y(p.grade)
 			i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)
 		})
@@ -8149,83 +8083,40 @@ function gaDrawLine(canvas, tooltip) {
 		ctx.lineWidth = 2
 		ctx.lineJoin = 'round'
 		ctx.stroke()
-		ctx.lineTo(X(pts.length - 1), h - pad.b)
-		ctx.lineTo(X(0), h - pad.b)
+		ctx.lineTo(X(lastTime), h - pad.b)
+		ctx.lineTo(X(firstTime), h - pad.b)
 		ctx.closePath()
 		ctx.fillStyle = 'rgba(37,99,235,0.12)'
 		ctx.fill()
-		pts.forEach((p, i) => {
+		pts.forEach((p) => {
 			ctx.beginPath()
-			ctx.arc(X(i), Y(p.grade), 3, 0, Math.PI * 2)
+			ctx.arc(X(p.time), Y(p.grade), 3, 0, Math.PI * 2)
 			ctx.fillStyle = '#2563eb'
 			ctx.fill()
 			ctx.strokeStyle = '#fff'
 			ctx.lineWidth = 1
 			ctx.stroke()
 		})
-		// X axis: tick marks plus one label per calendar month. Points are
-		// already in chronological order, so a walking month counter (wrapping
-		// across Dec -> Jan) maps each point to an absolute month; the first
-		// point of each month gets the tick + label.
+		// Place date ticks using the same elapsed-time scale as the points.
 		ctx.textAlign = 'center'
 		ctx.textBaseline = 'top'
 		ctx.strokeStyle = 'rgba(128,128,128,0.55)'
 		ctx.lineWidth = 1
-		const tick = (x) => {
+		ctx.fillStyle = text
+		for (const { time, label } of ticks) {
+			const x = X(time)
 			ctx.beginPath()
 			ctx.moveTo(x, h - pad.b)
 			ctx.lineTo(x, h - pad.b + 4)
 			ctx.stroke()
+			const halfWidth = ctx.measureText(label).width / 2
+			const labelX = Math.max(halfWidth, Math.min(w - halfWidth, x))
+			ctx.fillText(label, labelX, h - pad.b + 6)
 		}
-		if (pts.length <= 25) pts.forEach((_, i) => tick(X(i)))
-		// Month boundaries: the first point of each calendar month.
-		const boundaries = []
-		let prevM = null,
-			absM = null
-		pts.forEach((p, i) => {
-			const m = months.indexOf((p.due || '').trim().slice(0, 3))
-			if (m < 0) return // no due date on this point
-			if (absM == null) absM = m
-			else if (m >= prevM) absM += m - prevM
-			else absM += 12 - prevM + m // wrapped to a new year
-			prevM = m
-			const last = boundaries[boundaries.length - 1]
-			if (!last || last.absM !== absM) {
-				boundaries.push({ i, absM, label: (p.due || '').trim().slice(0, 3) })
-			}
-		})
-		boundaries.forEach((b) => tick(X(b.i)))
-		// Collision-aware labels: greedily keep a month label only if it fits
-		// after the previous kept one (labels are centered, so compare against
-		// half-widths plus a 6px gap). The first boundary always gets a label;
-		// so does the last — if it doesn't fit, earlier labels are dropped to
-		// make room, so the axis ends on a real month instead of mid-run.
-		const GAP = 6
-		const kept = []
-		boundaries.forEach((b, idx) => {
-			const x = X(b.i)
-			const w = ctx.measureText(b.label).width
-			if (idx === 0 || x - w / 2 > kept[kept.length - 1].right + GAP) {
-				kept.push({ ...b, x, right: x + w / 2 })
-			}
-		})
-		const lastB = boundaries[boundaries.length - 1]
-		if (lastB && kept[kept.length - 1].i !== lastB.i) {
-			const x = X(lastB.i)
-			const w = ctx.measureText(lastB.label).width
-			while (kept.length && kept[kept.length - 1].right + GAP > x - w / 2) kept.pop()
-			kept.push({ ...lastB, x, right: x + w / 2 })
-		}
-		kept.forEach((b, k) => {
-			// Anchor the edge labels inward so they don't clip.
-			ctx.textAlign = k === 0 ? 'left' : b.i === pts.length - 1 ? 'right' : 'center'
-			ctx.fillStyle = text
-			ctx.fillText(b.label, b.x, h - pad.b + 6)
-		})
 		// Hover indicator: dashed vertical guide plus a halo ring around the
 		// hovered dot so it's obvious which point the tooltip describes.
 		if (hover != null && pts[hover]) {
-			const hx = X(hover),
+			const hx = X(pts[hover].time),
 				hy = Y(pts[hover].grade)
 			ctx.save()
 			ctx.strokeStyle = 'rgba(37,99,235,0.55)'
@@ -8251,23 +8142,19 @@ function gaDrawLine(canvas, tooltip) {
 	}
 	draw(null)
 	canvas._gaHoverIdx = null // stale hover index from a previous draw
-	canvas._gaPts = pts
-	canvas._gaX = X
-	canvas._gaY = Y
-	canvas._gaPad = pad
-	if (canvas._gaHover) {
-		canvas.removeEventListener('mousemove', canvas._gaHover)
-		canvas.removeEventListener('mouseleave', canvas._gaLeave)
-	}
 	canvas._gaHover = (e) => {
 		const rect = canvas.getBoundingClientRect()
 		const mx = e.clientX - rect.left
-		let best = 0,
-			bestD = Infinity
-		pts.forEach((_, i) => {
-			const d = Math.abs(X(i) - mx)
-			if (d < bestD) {
-				bestD = d
+		const my = e.clientY - rect.top
+		let best = 0
+		let bestDx = Infinity
+		let bestDy = Infinity
+		pts.forEach((p, i) => {
+			const dx = Math.abs(X(p.time) - mx)
+			const dy = Math.abs(Y(p.grade) - my)
+			if (dx < bestDx || (dx === bestDx && dy < bestDy)) {
+				bestDx = dx
+				bestDy = dy
 				best = i
 			}
 		})
@@ -8278,9 +8165,9 @@ function gaDrawLine(canvas, tooltip) {
 		const p = pts[best]
 		gaShowTooltip(
 			tooltip,
-			X(best),
+			X(p.time),
 			Y(p.grade),
-			`<b>${p.title}</b><br>Overall: ${p.grade == null ? '-' : p.grade.toFixed(2) + '%'}<br>This: ${p.score}/${p.points} (${p.pct.toFixed(2)}%)${p.due ? `<br>Due: ${p.due}` : ''}`,
+			`<b>${gaEscHtml(p.title)}</b><br>Overall: ${p.grade == null ? '-' : p.grade.toFixed(2) + '%'}<br>This: ${p.score}/${p.points} (${p.pct.toFixed(2)}%)${p.due ? `<br>Due: ${gaEscHtml(p.due)}` : ''}`,
 		)
 	}
 	canvas._gaLeave = () => {
@@ -8301,53 +8188,11 @@ window.addEventListener('resize', () => {
 
 // --- What-If mode ---------------------------------------------------------
 //
-// A hypothetical-grade sandbox rendered directly on the grades table (never
-// inside the Grade Analytics panel): each assignment row gets inline
-// score / points-possible inputs plus a group selector and remove button,
-// each group-total row gets a weight input and remove button, the "+ Add
-// assignment" button sits at the top of the table (above the first
-// assignment), and the "+ Add group" button sits above the Total row. The
-// hypothetical total is computed here — Canvas's weighting algorithm
-// (groups with counted work contribute pct × weight, scaled up to 100% when
-// the used weights total less than 100; point-based totals when no group has
-// weight) — and previewed by overwriting the table's Total row (the
-// tr.final_grade percentage span) with an obvious What-If badge. Nothing is ever sent to Canvas; the page is
-// restored to the pixel the moment the mode is turned off.
-
-// Standard grading scheme for the hypothetical letter grade (a course's
-// actual scheme isn't exposed on this page). 80.5% → B− matches Canvas's
-// default cutoffs.
-const GA_LETTER_SCALE = [
-	['A', 93],
-	['A−', 90],
-	['B+', 87],
-	['B', 83],
-	['B−', 80],
-	['C+', 77],
-	['C', 73],
-	['C−', 70],
-	['D+', 67],
-	['D', 63],
-	['D−', 60],
-]
-
-function gaLetterFor(pct) {
-	if (pct == null || !isFinite(pct)) return null
-	for (const [letter, min] of GA_LETTER_SCALE) if (pct >= min) return letter
-	return 'F'
-}
-
-// The table's Total row (tr.final_grade) — the recalculated grade
-// overwrites its percentage span while What-If mode is on.
-function gaFindTotalGradeSpan() {
-	const row = document.querySelector('#grades_summary tr.final_grade')
-	return row ? row.querySelector('td.assignment_score .tooltip .grade') : null
-}
-
-function gaFindTotalTitleCell() {
-	const row = document.querySelector('#grades_summary tr.final_grade')
-	return row ? row.querySelector('th.title') : null
-}
+// Assignment rows show their original scores above the What-If inputs and
+// have controls to change groups, reset, or remove the assignment.
+// Group totals get a weight input and a remove button.
+// Each add button sits immediately after its list.
+// The hypothetical total appears next to the overall grade in Grade Analytics.
 
 // Signature of the page's grades table (row ids). When it changes (grading
 // period switch, SPA navigation) the scenario is rebuilt from the new table.
@@ -8379,12 +8224,12 @@ function gaBuildImagineScenario() {
 		if (tr.classList.contains('group_total') || tr.classList.contains('final_grade'))
 			continue
 		const a = gaParseAssignmentRow(tr)
+		const original = { score: a.score, points: a.points, gid: a.gid }
 		assignments.push({
 			key: tr.id || 'row-' + assignments.length,
 			title: (a.title || 'Assignment').trim() || 'Assignment',
-			score: a.score,
-			points: a.points,
-			gid: (a.gid || '').trim(),
+			...original,
+			original,
 		})
 	}
 	return { groups, assignments }
@@ -8440,71 +8285,9 @@ function gaComputeImagineTotal() {
 	return pts > 0 ? (score / pts) * 100 : null
 }
 
-// Total-row content for the hypothetical grade — clearly not the real
-// grade: a purple What-If badge and the hypothetical total (with letter)
-// replace the percentage span, and an italic note under the "Total" label
-// restates the real grade.
-function gaImagineTotalHtml(pct) {
-	const letter = gaLetterFor(pct)
-	const pctText = pct == null || !isFinite(pct) ? '—' : pct.toFixed(2) + '%'
-	// The wrapper is an inline-flex row with align-items:center so the
-	// badge pill sits vertically centered with the grade text. No
-	// flex-wrap: the narrow score cell would stack the items instead.
-	return (
-		`<span style="display:inline-flex;align-items:center;gap:6px;">` +
-		`<span style="background:#7c3aed;color:#fff;font-size:10px;font-weight:700;letter-spacing:0.5px;padding:1px 6px;border-radius:999px;text-transform:uppercase;white-space:nowrap;">What-If</span>` +
-		`<span style="font-weight:700;color:#7c3aed;">${pctText}</span>` +
-		(letter ? `<span style="color:#7c3aed;">(${letter})</span>` : '') +
-		`</span>`
-	)
-}
-
-// Overwrites (or restores) the table's Total row. Writes are guarded so the
-// GA DOM observer never loops: the last written HTML is cached on the
-// element and identical writes are skipped.
-function gaApplyImagineTotal() {
-	if (!gaImagineIf) {
-		gaRestoreImagineTotal()
-		return
-	}
+function gaUpdateImagineGrades() {
 	gaIfUpdateGroupPcts()
-	const span = gaFindTotalGradeSpan()
-	if (!span) return
-	const html = gaImagineTotalHtml(gaComputeImagineTotal())
-	if (!(span.dataset.gaImagine && span._gaImagineHtml === html)) {
-		if (!span.dataset.gaImagine) gaOriginalFinalHtml = span.innerHTML
-		span.dataset.gaImagine = '1'
-		span._gaImagineHtml = html
-		span.innerHTML = html
-	}
-	// Italic note under the "Total" label restating the real grade.
-	const th = gaFindTotalTitleCell()
-	if (th) {
-		let note = th.querySelector('.canvasrefined-ga-if-note')
-		if (!note) {
-			note = document.createElement('div')
-			note.className = 'canvasrefined-ga-if-note'
-			note.style.cssText =
-				'font-size:11px;font-style:italic;color:var(--bctext-1);margin-top:2px;'
-			th.appendChild(note)
-		}
-		if (note.dataset.gaIfHtml !== 'What-If scenario; not your actual grade.') {
-			note.dataset.gaIfHtml = 'What-If scenario; not your actual grade.'
-			note.textContent = 'What-If scenario; not your actual grade.'
-		}
-	}
-}
-
-function gaRestoreImagineTotal() {
-	const span = gaFindTotalGradeSpan()
-	if (span && span.dataset.gaImagine) {
-		delete span.dataset.gaImagine
-		delete span._gaImagineHtml
-		if (gaOriginalFinalHtml != null) span.innerHTML = gaOriginalFinalHtml
-	}
-	document
-		.querySelectorAll('#grades_summary tr.final_grade .canvasrefined-ga-if-note')
-		.forEach((n) => n.remove())
+	renderGaStats()
 }
 
 // Compact inline styles for controls injected into the grades table.
@@ -8514,6 +8297,7 @@ function gaRestoreImagineTotal() {
 const GA_IF_TD_INPUT =
 	'box-sizing:border-box;padding:3px 6px;border-radius:5px;border:1px solid var(--bcborders);background:var(--bcbackground-1);color:var(--bctext-0);font-size:12px;margin:0;'
 const GA_IF_TD_NUM = GA_IF_TD_INPUT + 'width:58px;'
+const GA_IF_SCORE_INPUT = GA_IF_TD_INPUT + 'width:68px;font-size:16px;'
 const GA_IF_TD_SEL = GA_IF_TD_INPUT + 'max-width:170px;height:26px;padding:2px 4px;'
 const GA_IF_TD_BTN = GA_IF_TD_INPUT + 'cursor:pointer;white-space:nowrap;'
 
@@ -8555,21 +8339,19 @@ function gaIfRefreshSelects(table) {
 	}
 }
 
-function gaIfDelButton(attr, title) {
+function gaIfIconButton(attr, title, icon = '✕') {
 	const btn = document.createElement('button')
 	btn.type = 'button'
 	btn.setAttribute(attr, '')
+	btn.setAttribute('aria-label', title)
 	btn.title = title
-	btn.textContent = '✕'
+	btn.textContent = icon
 	btn.style.cssText = GA_IF_TD_BTN + 'padding:3px 8px;'
 	return btn
 }
 
-// Injects the scenario controls into one assignment row: score (numerator)
-// and points possible (denominator) inputs replace the read-only "5 / 5"
-// display in the score cell, a group <select> replaces the group-name
-// context line under the title, and an icon-only remove button goes in the
-// row's last cell.
+// Keep the posted score visible above the scenario inputs and show the
+// reset and remove controls at the start and end of the row.
 function gaIfBuildAssignmentControls(tr, a) {
 	if (tr.querySelector('.canvasrefined-ga-if-edit')) return
 	const scoreTd = tr.querySelector('td.assignment_score')
@@ -8581,13 +8363,33 @@ function gaIfBuildAssignmentControls(tr, a) {
 	}
 	const edit = document.createElement('span')
 	edit.className = 'canvasrefined-ga-if-edit'
-	edit.style.cssText = 'display:inline-flex;align-items:center;gap:4px;'
-	edit.innerHTML =
-		`<input data-ga-if-score type="number" step="any" placeholder="—" value="${a.score == null ? '' : a.score}" title="What-If score (numerator); blank = not counted" style="${GA_IF_TD_NUM}">` +
+	edit.style.display = 'block'
+	if (a.original) {
+		const actual = document.createElement('span')
+		actual.style.cssText =
+			'display:block;margin-bottom:4px;color:var(--bctext-1);font-size:16px;'
+		const { score, points } = a.original
+		actual.textContent = `${score ?? '—'}${points == null ? '' : ` / ${points}`}`
+		edit.appendChild(actual)
+	}
+	const inputs = document.createElement('span')
+	inputs.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:16px;'
+	inputs.innerHTML =
+		`<input data-ga-if-score type="number" step="any" placeholder="—" value="${a.score == null ? '' : a.score}" title="What-If score (numerator); blank = not counted" style="${GA_IF_SCORE_INPUT}">` +
 		` <span style="color:var(--bctext-1);">/</span> ` +
-		`<input data-ga-if-pts type="number" step="any" min="0" placeholder="—" value="${a.points == null ? '' : a.points}" title="What-If points possible (denominator)" style="${GA_IF_TD_NUM}">`
+		`<input data-ga-if-pts type="number" step="any" min="0" placeholder="—" value="${a.points == null ? '' : a.points}" title="What-If points possible (denominator)" style="${GA_IF_SCORE_INPUT}">`
+	edit.appendChild(inputs)
 	;(scoreTd.querySelector('.score_holder') || scoreTd).appendChild(edit)
 	const th = tr.querySelector('th.title')
+	if (th && a.original) {
+		const reset = gaIfIconButton(
+			'data-ga-if-reset',
+			'Reset this assignment to its original values',
+			'↻',
+		)
+		th.classList.add('canvasrefined-ga-if-reset-cell')
+		th.prepend(reset)
+	}
 	const ctx = th?.querySelector('div.context')
 	if (ctx) {
 		ctx.style.display = 'none'
@@ -8602,7 +8404,7 @@ function gaIfBuildAssignmentControls(tr, a) {
 	const lastTd = tr.cells[tr.cells.length - 1]
 	if (lastTd && !lastTd.querySelector('[data-ga-if-adel]')) {
 		lastTd.appendChild(
-			gaIfDelButton('data-ga-if-adel', 'Remove this assignment from the scenario'),
+			gaIfIconButton('data-ga-if-adel', 'Remove this assignment from the scenario'),
 		)
 	}
 }
@@ -8625,7 +8427,7 @@ function gaIfBuildGroupControls(tr, g) {
 	const lastTd = tr.cells[tr.cells.length - 1]
 	if (lastTd && !lastTd.querySelector('[data-ga-if-gdel]')) {
 		lastTd.appendChild(
-			gaIfDelButton(
+			gaIfIconButton(
 				'data-ga-if-gdel',
 				'Remove this group from the scenario (its assignments stop counting until reassigned)',
 			),
@@ -8683,79 +8485,14 @@ function gaIfMakeGroupRow(g) {
 	return tr
 }
 
-// New assignments go right below the table header, above the first real
-// assignment (stacking in add order).
-function gaIfInsertAssignmentRow(table, tr) {
-	const lastNew = [
-		...table.querySelectorAll('tr.canvasrefined-ga-if-newrow[data-ga-if-key]'),
-	].pop()
-	if (lastNew) {
-		lastNew.after(tr)
-		return
-	}
-	const firstReal = [...table.querySelectorAll('tr.student_assignment')].find(
-		(r) => !r.classList.contains('group_total') && !r.classList.contains('final_grade'),
-	)
-	if (firstReal) {
-		firstReal.before(tr)
-		return
-	}
-	;(
-		table.querySelector('tr.group_total') ||
-		table.querySelector('tr.final_grade') ||
-		table.lastElementChild
-	).before(tr)
-}
-
-function gaIfInsertGroupRow(table, tr) {
-	const lastNew = [
-		...table.querySelectorAll('tr.canvasrefined-ga-if-newrow[data-ga-if-gid]'),
-	].pop()
-	const lastReal = [...table.querySelectorAll('tr.group_total')].pop()
-	;(
-		lastNew ||
-		lastReal ||
-		table.querySelector('tr.final_grade') ||
-		table.lastElementChild
-	).after(tr)
-}
-
-// The "+ Add assignment" button sits on its own row at the top of the
-// table — right below the header, above the first (or first user-added)
-// assignment — so new assignments are created right where they appear.
-function gaIfEnsureAddAssignmentRow(table) {
-	if (table.querySelector('#canvasrefined-ga-if-add-asg')) return
-	const tr = document.createElement('tr')
-	tr.className = 'canvasrefined-ga-if-addrow'
-	tr.innerHTML =
-		`<td colspan="8" style="border:none!important;padding:6px 8px;">` +
-		`<button type="button" id="canvasrefined-ga-if-add-asg" style="${GA_IF_TD_BTN}padding:4px 10px;">+ Add assignment</button>` +
-		`</td>`
-	const firstNew = table.querySelector('tr.canvasrefined-ga-if-newrow[data-ga-if-key]')
-	const firstReal = [...table.querySelectorAll('tr.student_assignment')].find(
-		(r) => !r.classList.contains('group_total') && !r.classList.contains('final_grade'),
-	)
-	const anchor = firstNew || firstReal
-	if (anchor) anchor.before(tr)
-	else
-		(
-			table.querySelector('tr.group_total') ||
-			table.querySelector('tr.final_grade') ||
-			table.lastElementChild
-		).before(tr)
-}
-
-// The "+ Add group" button sits on its own row right above the table's
-// Total row, where the group totals live.
-function gaIfEnsureAddGroupRow(table) {
-	if (table.querySelector('#canvasrefined-ga-if-add-group')) return
+function gaIfMakeAddRow(id, label) {
 	const tr = document.createElement('tr')
 	tr.className = 'canvasrefined-ga-if-addrow'
 	tr.innerHTML =
 		`<td colspan="8" style="border:none!important;padding:10px 8px;">` +
-		`<button type="button" id="canvasrefined-ga-if-add-group" style="${GA_IF_TD_BTN}padding:6px 12px;">+ Add group</button>` +
+		`<button type="button" id="${id}" style="${GA_IF_TD_BTN}padding:6px 12px;">${label}</button>` +
 		`</td>`
-	;(table.querySelector('tr.final_grade') || table.lastElementChild).before(tr)
+	return tr
 }
 
 // Rewrites each group row's percentage to the hypothetical value for the
@@ -8795,10 +8532,15 @@ function gaClearImagineUI(table) {
 	delete table.dataset.gaIfUi
 	delete table.dataset.gaIfBuilt
 	table
-		.querySelectorAll(
-			'.canvasrefined-ga-if-edit, .canvasrefined-ga-if-ctl, tr.canvasrefined-ga-if-newrow, tr.canvasrefined-ga-if-addrow',
-		)
+		.querySelectorAll(`
+			.canvasrefined-ga-if-edit, .canvasrefined-ga-if-ctl,
+			button[data-ga-if-reset], button[data-ga-if-adel], button[data-ga-if-gdel],
+			tr.canvasrefined-ga-if-newrow, tr.canvasrefined-ga-if-addrow
+		`)
 		.forEach((el) => el.remove())
+	table.querySelectorAll('.canvasrefined-ga-if-reset-cell').forEach((cell) => {
+		cell.classList.remove('canvasrefined-ga-if-reset-cell')
+	})
 	table.querySelectorAll('[data-ga-if-hidden]').forEach((el) => {
 		el.style.display = ''
 		delete el.dataset.gaIfHidden
@@ -8840,7 +8582,7 @@ function gaIfBindTable(table) {
 				const v = parseFloat(t.value)
 				a.points = t.value.trim() !== '' && isFinite(v) ? v : null
 			}
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		} else if (t.matches('[data-ga-if-gname],[data-ga-if-gweight]')) {
 			const g = gaScenario.groups.find(
 				(x) => String(x.gid) === String(tr.dataset.gaIfGid),
@@ -8851,7 +8593,7 @@ function gaIfBindTable(table) {
 				const w = parseFloat(t.value)
 				g.weight = isFinite(w) ? w : 0
 			}
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		}
 	})
 	table.addEventListener('change', (e) => {
@@ -8864,7 +8606,7 @@ function gaIfBindTable(table) {
 		)
 		if (a) {
 			a.gid = t.value
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		}
 	})
 	table.addEventListener('click', (e) => {
@@ -8872,19 +8614,30 @@ function gaIfBindTable(table) {
 		const btn = e.target.closest('button')
 		if (!btn) return
 		const table = btn.closest('table') || document.querySelector('#grades_summary')
-		if (btn.matches('[data-ga-if-adel]')) {
+		if (btn.matches('[data-ga-if-reset], [data-ga-if-adel]')) {
 			const tr = btn.closest('tr')
 			const a = gaScenario.assignments.find(
 				(x) => String(x.key) === String(tr.dataset.gaIfKey),
 			)
 			if (!a) return
-			a.deleted = true
-			if (a._new) tr.remove()
-			else {
+			if (btn.matches('[data-ga-if-reset]')) {
+				if (!a.original) return
+				Object.assign(a, a.original)
+				tr.querySelector('[data-ga-if-score]').value = a.score ?? ''
+				tr.querySelector('[data-ga-if-pts]').value = a.points ?? ''
+				const group = tr.querySelector('[data-ga-if-groupsel]')
+				group.value = a.gid
+				if (group.selectedIndex < 0) group.value = ''
+			} else if (a._new) {
+				a.deleted = true
+				tr.remove()
+				table.dataset.gaIfBuilt = String(Number(table.dataset.gaIfBuilt) - 1)
+			} else {
+				a.deleted = true
 				tr.style.display = 'none'
 				tr.dataset.gaIfDeleted = '1'
 			}
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		} else if (btn.matches('[data-ga-if-gdel]')) {
 			const tr = btn.closest('tr')
 			const g = gaScenario.groups.find(
@@ -8898,7 +8651,7 @@ function gaIfBindTable(table) {
 				tr.dataset.gaIfDeleted = '1'
 			}
 			gaIfRefreshSelects(table)
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		} else if (btn.id === 'canvasrefined-ga-if-add-asg') {
 			const groups = gaScenario.groups.filter((g) => !g.deleted)
 			const a = {
@@ -8911,12 +8664,13 @@ function gaIfBindTable(table) {
 			}
 			gaScenario.assignments.push(a)
 			const tr = gaIfMakeAssignmentRow(a)
-			gaIfInsertAssignmentRow(table, tr)
+			btn.closest('tr').before(tr)
 			tr.dataset.gaIfKey = a.key
 			gaIfBuildAssignmentControls(tr, a)
+			table.dataset.gaIfBuilt = String(Number(table.dataset.gaIfBuilt) + 1)
 			tr.scrollIntoView({ block: 'nearest' })
 			tr.querySelector('[data-ga-if-title]')?.focus()
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		} else if (btn.id === 'canvasrefined-ga-if-add-group') {
 			const g = {
 				gid: 'new-group-' + ++gaIfCounter,
@@ -8926,13 +8680,13 @@ function gaIfBindTable(table) {
 			}
 			gaScenario.groups.push(g)
 			const tr = gaIfMakeGroupRow(g)
-			gaIfInsertGroupRow(table, tr)
+			btn.closest('tr').before(tr)
 			tr.dataset.gaIfGid = g.gid
 			gaIfBuildGroupControls(tr, g)
 			gaIfRefreshSelects(table)
 			tr.scrollIntoView({ block: 'nearest' })
 			tr.querySelector('[data-ga-if-gname]')?.focus()
-			gaApplyImagineTotal()
+			gaUpdateImagineGrades()
 		}
 	})
 }
@@ -8964,11 +8718,20 @@ function gaRenderImagineIf(force) {
 	table.dataset.gaIfUi = sig
 	gaIfBindTable(table)
 
+	const addGroupRow = gaIfMakeAddRow('canvasrefined-ga-if-add-group', '+ Add group')
+	const total = table.querySelector('tr.final_grade')
+	if (total) total.before(addGroupRow)
+	else (table.tBodies[table.tBodies.length - 1] || table.createTBody()).appendChild(addGroupRow)
+
+	const addAssignmentRow = gaIfMakeAddRow('canvasrefined-ga-if-add-asg', '+ Add assignment')
+	const firstGroup = table.querySelector('tr.group_total') || addGroupRow
+	firstGroup.before(addAssignmentRow)
+
 	const rowById = new Map()
 	for (const tr of table.querySelectorAll('tr.student_assignment')) {
 		if (tr.classList.contains('group_total') || tr.classList.contains('final_grade'))
 			continue
-		if (tr.id) rowById.set(tr.id, tr)
+		rowById.set(tr.id || 'row-' + rowById.size, tr)
 	}
 	const groupRowByGid = new Map()
 	for (const tr of table.querySelectorAll('tr.group_total')) {
@@ -8991,7 +8754,7 @@ function gaRenderImagineIf(force) {
 		if (!tr) {
 			if (!a._new) continue // the page row vanished — nothing to edit
 			tr = gaIfMakeAssignmentRow(a)
-			gaIfInsertAssignmentRow(table, tr)
+			addAssignmentRow.before(tr)
 		}
 		tr.dataset.gaIfKey = a.key
 		gaIfBuildAssignmentControls(tr, a)
@@ -9011,27 +8774,25 @@ function gaRenderImagineIf(force) {
 		if (!tr) {
 			if (!g._new) continue
 			tr = gaIfMakeGroupRow(g)
-			gaIfInsertGroupRow(table, tr)
+			addGroupRow.before(tr)
 		}
 		tr.dataset.gaIfGid = g.gid
 		gaIfBuildGroupControls(tr, g)
 	}
-	gaIfEnsureAddAssignmentRow(table)
-	gaIfEnsureAddGroupRow(table)
 	table.dataset.gaIfBuilt = String(built)
-	gaApplyImagineTotal()
 }
 
-// Enters/leaves the mode: builds/removes the inline table UI and
-// overwrites/restores the sidebar Total block.
-function gaEnterImagineIf() {
+function gaEnterImagineIf(panel) {
 	gaRenderImagineIf()
-	gaApplyImagineTotal()
+	gaIfUpdateGroupPcts()
+	gaOpen = true
+	applyGradeAnalyticsOpenState(panel)
+	gaSetTab('overview')
 }
 
 function gaExitImagineIf() {
 	gaClearImagineUI()
-	gaRestoreImagineTotal()
+	renderGaStats()
 }
 
 function getApiData() {
@@ -9145,20 +8906,6 @@ function getRelativeDate(date, short = false) {
 	return { time: relative, ms: now.getTime() - date.getTime() }
 }
 
-const months = [
-	'Jan',
-	'Feb',
-	'Mar',
-	'Apr',
-	'May',
-	'Jun',
-	'Jul',
-	'Aug',
-	'Sep',
-	'Oct',
-	'Nov',
-	'Dec',
-]
 function formatCardDue(date) {
 	let due = new Date(date)
 	if (options.relative_dues === true) {

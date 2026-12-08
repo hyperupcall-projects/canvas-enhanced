@@ -1244,6 +1244,18 @@
 	color: var(--bctext-1, #5b6770);
 }
 
+#canvasrefined-grade-analytics.canvasrefined-ga-sticky {
+	position: sticky;
+	top: 0;
+	z-index: 5;
+}
+
+/* Keep positioned row controls underneath the sticky analytics panel. */
+#canvasrefined-grade-analytics.canvasrefined-ga-sticky ~ #assignments {
+	isolation: isolate;
+	z-index: 0;
+}
+
 /* ===== Grades table: scale down with narrow windows =====
    Canvas lays out #grades_summary with content-driven auto sizing plus hard
    min-widths (title 150px, details 80px) and nowrap cells (due, score,
@@ -1285,6 +1297,16 @@
 #grades_summary td.assignment_score,
 #grades_summary td.details {
 	white-space: normal;
+}
+#grades_summary th.canvasrefined-ga-if-reset-cell {
+	position: relative;
+	padding-inline-start: 42px;
+}
+#grades_summary th.canvasrefined-ga-if-reset-cell > button[data-ga-if-reset] {
+	position: absolute;
+	inset-inline-start: 6px;
+	top: 50%;
+	transform: translateY(-50%);
 }
 #assignments {
 	overflow-x: auto;

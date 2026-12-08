@@ -5,6 +5,7 @@ const syncedSwitches = [
 	'full_width',
 	'assignments_due',
 	'gpa_calc',
+	'grade_analytics',
 	'dashboard_grades',
 	'better_todo',
 	'condensed_cards',
@@ -19,6 +20,7 @@ const syncedSwitches = [
 	'hide_personal_details',
 ]
 const syncedSubOptions = [
+	'grade_analytics_sticky',
 	'hide_course_images',
 	'todo_hide_feedback',
 	'todo_hide_read',
@@ -61,7 +63,8 @@ const removedStyleOptions = new Set([
 	'gpa_calc_weighted',
 	'equal_height_cards',
 	'global_search',
-	'grade_analytics',
+	'grade_analytics', // Grade Analytics preferences are only exported with settings.
+	'grade_analytics_sticky',
 	'bold_sidebar_text',
 	'emphasize_course_name',
 	'better_sidebar',
@@ -165,6 +168,8 @@ const defaultOptions = {
 		hide_personal_details: false,
 		hide_course_images: false,
 		gpa_calc: false,
+		grade_analytics: true,
+		grade_analytics_sticky: false,
 		dark_mode: true,
 		gradent_cards: false,
 		disable_color_overlay: false,
@@ -583,6 +588,7 @@ function setSubOptionsDisabled(subOptions, disabled) {
 function updateSubOptionsState(option, isOn) {
 	const dependentOptions = [
 		'gpa_calc',
+		'grade_analytics',
 		'assignments_due',
 		'dashboard_grades',
 		'better_todo',
@@ -668,6 +674,7 @@ function setup() {
 			'todo_alternate_colors',
 			'todo_show_scores',
 			'grade_hover',
+			'grade_analytics_sticky',
 			'auto_detect_disabled',
 			'hide_course_images',
 			// "hide_completed",
@@ -683,6 +690,10 @@ function setup() {
 			'gpa-bounds-btn': {
 				setup: displayGPABounds,
 				tab: '.gpa-bounds-container',
+			},
+			'grade-analytics-btn': {
+				setup: null,
+				tab: '.grade-analytics-settings',
 			},
 			'todo-settings-btn': {
 				setup: null,
@@ -739,7 +750,8 @@ function setup() {
 	chrome.storage.sync.get(menu.switches, (sync) => {
 		menu.switches.forEach((option) => {
 			let optionSwitch = document.getElementById(option)
-			let status = sync[option] === true ? '#on' : '#off'
+			const enabled = (sync[option] ?? defaultOptions.sync[option]) === true
+			const status = enabled ? '#on' : '#off'
 			optionSwitch.querySelector(status).checked = true
 			optionSwitch.querySelector(status).classList.add('checked')
 
@@ -769,7 +781,7 @@ function setup() {
 				}
 				updateSubOptionsState(option, status)
 			})
-			updateSubOptionsState(option, sync[option] === true)
+			updateSubOptionsState(option, enabled)
 		})
 	})
 

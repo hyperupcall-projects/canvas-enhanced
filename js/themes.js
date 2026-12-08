@@ -1077,8 +1077,6 @@ const themes = [
 		],
 		// The first photo is also the theme's preview.
 		photos: [
-			// Photo by Ian Parker: https://unsplash.com/photos/ihByWVBKIPY
-			'photo-1517784120905-d9f8d5aced1a',
 			// Photo by Atlas Kadrów: https://unsplash.com/photos/4m93a-sZsDs
 			'photo-1541336528065-8f1fdc435835',
 			// Photo by Derek Oyen: https://unsplash.com/photos/3Xd5j9-drDA

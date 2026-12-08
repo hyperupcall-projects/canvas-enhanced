@@ -38,6 +38,8 @@ chrome.runtime.onInstalled.addListener(function () {
 			new_install: true,
 			assignments_due: true,
 			gpa_calc: true,
+			grade_analytics: true,
+			grade_analytics_sticky: false,
 			dark_mode: true,
 			gradent_cards: false,
 			disable_color_overlay: false,
@@ -131,7 +133,6 @@ chrome.runtime.onInstalled.addListener(function () {
 		'equal_height_cards', // Card heights are always equal.
 		'bold_sidebar_text',
 		'global_search', // Search is always available from its buttons.
-		'grade_analytics', // Grade Analytics now always runs on Grades pages.
 		'custom_font',
 		'custom_font_skip_p',
 		'custom_styles',
