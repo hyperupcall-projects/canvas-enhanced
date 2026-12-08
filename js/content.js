@@ -4866,7 +4866,7 @@ function createCardAssignment(assignment) {
 	})
 	if (assignment.overdue === true) {
 		assignmentDueAt.classList.add('canvasrefined-assignment-overdue')
-		if (options.card_overdue_always_red === true)
+		if ((options.card_overdue_always_red ?? true) === true)
 			assignmentDueAt.classList.add('canvasrefined-overdue-red')
 	}
 	if (assignment?.submissions?.submitted === true) {
@@ -5622,10 +5622,8 @@ function applyAestheticChanges() {
 			'.ic-DashboardCard__header_hero {height:60px!important}.ic-DashboardCard__header-subtitle, .ic-DashboardCard__header-term{display:none}'
 	const nicknameSize =
 		options.course_nickname_font_size ??
-		(options.emphasize_course_name === true ? 'medium' : 'small')
-	const courseIdSize =
-		options.course_id_font_size ??
-		(options.emphasize_course_name === true ? 'small' : 'medium')
+		(options.emphasize_course_name === true ? 'medium' : 'large')
+	const courseIdSize = options.course_id_font_size ?? 'small'
 	if (nicknameSize !== 'small' || courseIdSize !== 'medium') {
 		// The sheet is cleared above, so measure Canvas's native sizes. Extend
 		// the Small-to-Medium difference equally for Large and Extra Large.
@@ -7281,7 +7279,7 @@ function applyGradeAnalyticsImagineState(panel) {
 function ensureGradeAnalyticsPanel() {
 	let panel = document.getElementById('canvasrefined-grade-analytics')
 	const anchor = document.getElementById('print-grades-container')
-	const sticky = options.grade_analytics_sticky === true
+	const sticky = (options.grade_analytics_sticky ?? true) === true
 	if (panel && panel.isConnected) {
 		// Canvas re-renders can shift the anchor or our position; keep the
 		// panel directly after #print-grades-container at all times.
