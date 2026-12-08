@@ -75,10 +75,6 @@ textarea::placeholder {
 	min-height: 90px;
 	margin: 10px 0;
 }
-#import-theme-dialog {
-	background: var(--settings-bg);
-	border-color: var(--settings-border);
-}
 .header {
 	flex-wrap: wrap;
 }
@@ -161,9 +157,7 @@ button {
 	line-height: 1.4;
 }
 .big-button,
-.colors-button,
 .customization-button,
-.submit-tab-btn,
 .help-link {
 	border: 1px solid transparent;
 	border-radius: var(--settings-radius);
@@ -178,9 +172,7 @@ button {
 		box-shadow 0.15s;
 }
 .big-button:hover,
-.colors-button:hover,
 .customization-button:hover,
-.submit-tab-btn:hover,
 .help-link:hover {
 	background-color: var(--settings-hover);
 	transform: none;
@@ -203,8 +195,7 @@ summary:focus-visible {
 	outline: 2px solid var(--settings-link);
 	outline-offset: 2px;
 }
-.option-container,
-.submitted-theme {
+.option-container {
 	background: var(--settings-panel);
 	border: 1px solid var(--settings-border);
 	border-radius: var(--settings-radius);
@@ -214,7 +205,7 @@ summary:focus-visible {
 	#customDomain,
 	#auto_dark_start,
 	#auto_dark_end,
-	input.card-input:not([type='color']),
+	input.card-input,
 	.gpa-bounds-input,
 	.domain-row input,
 	.card-file-input
@@ -262,7 +253,7 @@ summary:focus-visible {
 	#customDomain,
 	#auto_dark_start,
 	#auto_dark_end,
-	input.card-input:not([type='color']),
+	input.card-input,
 	.gpa-bounds-input,
 	.domain-row input
 ):focus {
@@ -275,8 +266,7 @@ summary:focus-visible {
 .header h1 {
 	font-weight: 400;
 }
-h2,
-.customization-header {
+h2 {
 	font-weight: 400;
 }
 .cr-info-bubble-text {
@@ -284,12 +274,7 @@ h2,
 	box-shadow: 0 2px 8px #0002;
 	backdrop-filter: none;
 }
-.submit-tab-btn.active {
-	background: var(--settings-primary);
-	color: var(--settings-on-primary);
-}
 #alert,
-#import-theme-dialog,
 #theme-high-contrast-warning {
 	border-radius: 3px;
 	box-shadow: none;
@@ -307,7 +292,6 @@ input[type='checkbox'] {
 	border-radius: 2px;
 }
 .domain-row .domain-remove,
-.saved-theme,
 .theme-button {
 	border-radius: 2px;
 }
@@ -323,12 +307,6 @@ input[type='checkbox'] {
 	background: var(--settings-border);
 }
 
-/* Color swatches are previews, not text fields. */
-.changer-container .card-input[type='color'] {
-	padding: 0;
-	border: 0;
-	box-shadow: none;
-}
 .card-file-input::file-selector-button {
 	border: 1px solid var(--settings-border);
 	border-radius: 2px;
@@ -337,16 +315,9 @@ input[type='checkbox'] {
 
 /* Keep hover feedback subtle, without changing control dimensions. */
 :root
-	:is(
-		.big-button,
-		.colors-button,
-		.customization-button,
-		.submit-tab-btn,
-		.help-link,
-		.saved-theme-action,
-		.domain-remove,
-		#updateCSS
-	):not(:disabled):not([aria-disabled='true']):hover {
+	:is(.big-button, .customization-button, .help-link, .domain-remove):not(:disabled):not(
+		[aria-disabled='true']
+	):hover {
 	border-color: var(--settings-hover-border);
 	box-shadow: var(--settings-hover-shadow);
 }
@@ -355,7 +326,7 @@ input[type='checkbox'] {
 		#customDomain,
 		#auto_dark_start,
 		#auto_dark_end,
-		input.card-input:not([type='color']),
+		input.card-input,
 		.gpa-bounds-input,
 		.domain-row input,
 		.card-file-input
@@ -379,9 +350,6 @@ html,
 	animation: none !important;
 	transition: none !important;
 	scroll-behavior: auto !important;
-}
-#opt-in-box {
-	opacity: 1;
 }
 
 /* Selected settings categories keep the existing button silhouette. */

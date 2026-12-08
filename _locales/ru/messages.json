@@ -83,15 +83,6 @@
 	"more_options": {
 		"message": "Больше вариантов"
 	},
-	"manual_customization": {
-		"message": "Ручная настройка"
-	},
-	"background_colors": {
-		"message": "Фон"
-	},
-	"text_colors": {
-		"message": "Текст"
-	},
 	"full_width": {
 		"message": "Приборная панель на всю ширину"
 	},
@@ -130,90 +121,6 @@
 	},
 	"device_dark": {
 		"message": "Использовать настройки темного режима устройства"
-	},
-	"presets": {
-		"message": "Пресеты"
-	},
-	"dark_lighter": {
-		"message": "Зажигалка"
-	},
-	"dark_light": {
-		"message": "Свет"
-	},
-	"dark_default": {
-		"message": "По умолчанию"
-	},
-	"dark_dark": {
-		"message": "Темный"
-	},
-	"dark_darker": {
-		"message": "Темнее"
-	},
-	"dark_mint": {
-		"message": "Мята"
-	},
-	"dark_blue": {
-		"message": "Синий оттенок"
-	},
-	"dark_burn": {
-		"message": "Ожог глазного яблока"
-	},
-	"dark_unicorn": {
-		"message": "Единорог"
-	},
-	"dark_lightmode": {
-		"message": "Lightmode"
-	},
-	"dark_catppuccin": {
-		"message": "Catppuccin\n К Ангел"
-	},
-	"dark_sage": {
-		"message": "Сабия\n Автор: LivDoesDevStuf"
-	},
-	"dark_pink": {
-		"message": "Розовый\n Автор Sayde"
-	},
-	"dark_coral": {
-		"message": "Коралл\n Автор: Superchido"
-	},
-	"dp_sidebar_text": {
-		"message": "Текст боковой панели"
-	},
-	"dp_sidebar": {
-		"message": "Боковая панель"
-	},
-	"radio_sidebar_solid": {
-		"message": "Твердый"
-	},
-	"radio_sidebar_gradient": {
-		"message": "Градиент"
-	},
-	"radio_sidebar_image": {
-		"message": "Изображение"
-	},
-	"dp_background_0": {
-		"message": "Фон Основной"
-	},
-	"dp_background_1": {
-		"message": "Фон альт"
-	},
-	"dp_background_2": {
-		"message": "Фон Другое"
-	},
-	"dp_borders": {
-		"message": "Границы"
-	},
-	"dp_links": {
-		"message": "Ссылки"
-	},
-	"dp_text_0": {
-		"message": "Текст Основной"
-	},
-	"dp_text_1": {
-		"message": "Текст Другое"
-	},
-	"dp_text_2": {
-		"message": "Текст Альтернативный"
 	},
 	"dark_mode_fixer": {
 		"message": "Dark Mode Fixer (бета-версия)"

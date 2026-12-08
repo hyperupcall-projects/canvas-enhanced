@@ -1223,22 +1223,10 @@ function recieveMessage(request, sender, sendResponse) {
 					.catch(() => sendResponse(true))
 			}
 			return true // keep the message channel open for async sendResponse
-		case 'preview-theme-values':
-			options.dark_preset = { ...request.options }
-			toggleDarkMode()
-			sendResponse(true)
-			break
-		case 'preview-card-colors':
-			changeColorPreset(request.options, true)
-			sendResponse(true)
-			break
 		case 'setcolors':
 			changeColorPreset(request.options)
 			sendResponse(true)
 			break
-		case 'getcolors':
-			getCardColors().then((colors) => sendResponse(colors))
-			return true // keep the message channel open for async sendResponse
 		case 'clearPlannerCache':
 			// "Clear planner cache" (Debug tab in the settings page): drop
 			// the cache, re-fetch fresh planner data, and re-render every
@@ -1259,21 +1247,6 @@ function recieveMessage(request, sender, sendResponse) {
 		default:
 			return false
 	}
-}
-
-async function getCardColors() {
-	// Same display order changeColorPreset uses to APPLY palettes, so an
-	// exported theme's color list maps back onto the same courses when
-	// applied. Works in list mode too (API fallback inside getPaletteCards).
-	const { cards, apiColors } = await getPaletteCards()
-	if (cards.length === 0) return []
-	return cards.map((card) =>
-		card.el
-			? rgbToHex(
-					card.el.querySelector('.ic-DashboardCard__header_hero').style.backgroundColor,
-				)
-			: apiColors['course_' + card.href.split('courses/')[1]] || '#ffffff',
-	)
 }
 
 function getCardsFromDashboard() {
@@ -2914,9 +2887,7 @@ function setCardTitleColor(card, cardBg) {
 }
 
 function updateCardContrast() {
-	const cardBg = Object.keys(sourceThemeValues()).length
-		? themeRGB(activeThemeValues()['background-1'])
-		: null
+	const cardBg = themeRGB(activeThemeValues()['background-1'])
 	document.querySelectorAll('.ic-DashboardCard').forEach((card) => {
 		const bg = card.querySelector('.ic-DashboardCard__header-button-bg')
 		setOnColorGlyph(card.querySelector('.ic-DashboardCard__header-button .icon-more'), bg)
@@ -3706,7 +3677,6 @@ Card color palettes
 */
 
 let changeColorInterval = null
-let colorChanges = []
 
 // Course list for palette operations, in DISPLAY order (first shown to
 // last) so palette colors land on courses in the order the user sees them.
@@ -3716,7 +3686,7 @@ let colorChanges = []
 // ordered by where each course's planner grouping first appears top-to-
 // bottom, with any courses not currently displayed (no items in the loaded
 // date range) at the end in API order. Also returns the user's current
-// course colors from the users/self/colors API (used for "revert colors"
+// course colors from the users/self/colors API (used to restore colors
 // when no DOM cards exist to read inline styles from).
 async function getPaletteCards() {
 	let cards = []
@@ -3769,84 +3739,51 @@ function refreshCourseColorUI() {
 }
 
 let paletteChangeVersion = 0
-let palettePreviewCards = null
-let palettePreviewOriginalColors = {}
 
-async function changeColorPreset(colors, previewOnly = false) {
+async function changeColorPreset(colors) {
 	const version = ++paletteChangeVersion
 	const restoring = colors.length === 0
-	if (restoring && previewOnly) return
+	clearInterval(changeColorInterval)
+	const csrfToken = CSRFtoken()
+	const { cards: sortedCards, apiColors } = await getPaletteCards()
+	if (version !== paletteChangeVersion || !sortedCards.length) return
 
-	if (!previewOnly) clearInterval(changeColorInterval)
-	const csrfToken = previewOnly ? null : CSRFtoken()
-	const delay = 250
-	const previous = []
-	if (!previewOnly) colorChanges = []
-
-	// (display order — see getPaletteCards; no re-sorting here so palette
-	// colors apply from the first course on screen to the last)
-	// Reuse the ordered course list during a drag, especially in planner view,
-	// where discovering courses requires API reads. Previews never issue PUTs.
-	palettePreviewCards ||= getPaletteCards()
-	const { cards: sortedCards, apiColors } = await palettePreviewCards
+	// Store the original colors by school and course so they can be restored
+	// even after courses are reordered.
+	const local = await chrome.storage.local.get([
+		'theme_original_colors',
+		'previous_colors',
+	])
 	if (version !== paletteChangeVersion) return
-	if (!previewOnly) palettePreviewCards = null
-	if (previewOnly)
-		sortedCards.forEach((card) => {
-			const id = card.href.split('courses/')[1]
-			if (Object.hasOwn(palettePreviewOriginalColors, id)) return
-			const hero = card.el?.querySelector('.ic-DashboardCard__header_hero')
-			palettePreviewOriginalColors[id] = hero
-				? rgbToHex(hero.style.backgroundColor)
-				: apiColors['course_' + id]
-		})
-
-	// Keep the pre-theme colors by school and course, rather than by dashboard
-	// order. The old temporary revert list can expire or use a different order.
-	let originalColors = {}
-	if (!previewOnly) {
-		const local = await chrome.storage.local.get([
-			'theme_original_colors',
-			'previous_colors',
-		])
-		if (version !== paletteChangeVersion) return
-		const schools = local.theme_original_colors || {}
-		originalColors = { ...(schools[domain] || {}) }
-		sortedCards.forEach((card, index) => {
-			const id = card.href.split('courses/')[1]
-			if (Object.hasOwn(originalColors, id)) return
-			// Migrate the old revert list for themes applied before this snapshot
-			// existed. Once captured, the course IDs keep reordering safe.
-			const prev = local.previous_colors
-			const sameSchool =
-				prev?.domain === domain || (!prev?.domain && Object.keys(schools).length === 0)
-			const oldColor = !schools[domain] && sameSchool ? prev?.colors?.[index] : null
-			const hero = card.el?.querySelector('.ic-DashboardCard__header_hero')
-			const current =
-				palettePreviewOriginalColors[id] ||
-				(hero ? rgbToHex(hero.style.backgroundColor) : apiColors['course_' + id])
-			if (oldColor || (!restoring && current)) originalColors[id] = oldColor || current
-		})
-		await chrome.storage.local.set({
-			theme_original_colors: { ...schools, [domain]: originalColors },
-		})
-		if (version !== paletteChangeVersion) return
-		palettePreviewOriginalColors = {}
-	}
+	const schools = local.theme_original_colors || {}
+	const originalColors = { ...(schools[domain] || {}) }
+	sortedCards.forEach((card, index) => {
+		const id = card.href.split('courses/')[1]
+		if (Object.hasOwn(originalColors, id)) return
+		// Migrate the legacy list stored before colors were keyed by course.
+		const prev = local.previous_colors
+		const sameSchool =
+			prev?.domain === domain || (!prev?.domain && Object.keys(schools).length === 0)
+		const oldColor = !schools[domain] && sameSchool ? prev?.colors?.[index] : null
+		const hero = card.el?.querySelector('.ic-DashboardCard__header_hero')
+		const current = hero
+			? rgbToHex(hero.style.backgroundColor)
+			: apiColors['course_' + id]
+		if (oldColor || (!restoring && current)) originalColors[id] = oldColor || current
+	})
+	await chrome.storage.local.set({
+		theme_original_colors: { ...schools, [domain]: originalColors },
+	})
+	if (version !== paletteChangeVersion) return
 
 	const courseColors = { ...options.custom_cards_3 }
+	const colorChanges = []
 	try {
 		sortedCards.forEach((card, i) => {
 			let course_id = card.href.split('courses/')[1]
 			const color = restoring ? originalColors[course_id] : colors[i % colors.length]
 			if (!color) return
 			courseColors[course_id] = { ...courseColors[course_id], color }
-			let previousColor = card.el
-				? rgbToHex(
-						card.el.querySelector('.ic-DashboardCard__header_hero').style.backgroundColor,
-					)
-				: apiColors['course_' + course_id] || '#ffffff'
-			previous.push(previousColor)
 
 			// Apply the new color to whatever surface is rendered: dashboard
 			// card elements (card view) or planner item avatars (list view),
@@ -3901,85 +3838,31 @@ async function changeColorPreset(colors, previewOnly = false) {
 				}).then(() => applyColor())
 			}
 
-			if (!previewOnly) colorChanges.push(changeCardColor)
+			colorChanges.push(changeCardColor)
 
 			applyColor()
 		})
 	} catch (e) {
 		logError(e)
-		if (!previewOnly) colorChanges = []
+		return
 	}
 
 	changeGradientCards()
 	options.custom_cards_3 = courseColors
-	if (previewOnly) refreshCourseColorUI()
-	else await chrome.storage.sync.set({ custom_cards_3: courseColors })
+	await chrome.storage.sync.set({ custom_cards_3: courseColors })
 	if (version !== paletteChangeVersion) return
 
-	if (!previewOnly)
-		changeColorInterval = setInterval(() => {
-			if (colorChanges.length > 0) {
-				let current = colorChanges.shift()
-				current()
-			} else {
-				clearInterval(changeColorInterval)
-			}
-		}, delay)
-
-	if (!previewOnly && !restoring)
-		chrome.storage.local.get('previous_colors', (local) => {
-			const now = Date.now()
-			const prev = local['previous_colors']
-			// Overwrite when missing or expired — and when an old list-mode run
-			// (which found no dashboard cards) stored an empty list, which made
-			// revert a silent no-op. Never store an empty capture (nothing to
-			// revert to). chrome.storage.local.get yields undefined (not null)
-			// for an unset key, so the old `=== null` check never matched it.
-			if (
-				previous.length > 0 &&
-				(!prev ||
-					now >= prev.expire ||
-					!Array.isArray(prev.colors) ||
-					prev.colors.length === 0)
-			) {
-				chrome.storage.local.set({
-					previous_colors: { colors: previous, expire: now + 86400000, domain },
-				})
-			}
-		})
+	changeColorInterval = setInterval(() => {
+		const change = colorChanges.shift()
+		if (change) change()
+		else clearInterval(changeColorInterval)
+	}, 250)
 }
 
 /*
 Dark mode
 */
 
-// Light-mode fallbacks for the --bc* variables, always emitted so extension UI renders in light mode; dark mode overrides below.
-const BC_LIGHT_DEFAULTS = {
-	'background-0': '#ffffff',
-	'background-1': '#c7c7c7',
-	'background-2': '#d9d9d9',
-	borders: '#808080',
-	links: '#418df1',
-	sidebar: '#e3e3e3',
-	'sidebar-text': '#000000',
-	'text-0': '#000000',
-	'text-1': '#050505',
-	'text-2': '#4f4f4f',
-}
-
-function sourceThemeValues() {
-	return Object.fromEntries(
-		Object.entries(options.dark_preset || {}).filter(
-			([key, value]) =>
-				Object.hasOwn(BC_LIGHT_DEFAULTS, key) &&
-				typeof value === 'string' &&
-				value.trim() !== '',
-		),
-	)
-}
-
-// Derive both appearances from the saved palette, without rewriting theme
-// exports or image URLs. Mixing toward white/black preserves the source hue.
 function themeRGB(value) {
 	if (typeof value !== 'string') return null
 	const match = value.match(/^#([a-f\d]{3}|[a-f\d]{6})$/i)
@@ -4025,84 +3908,11 @@ function fitThemeColor(value, towardWhite, suitable) {
 }
 
 function activeThemeValues(dark = isDarkModeActive()) {
-	const source = sourceThemeValues()
-	// Resolve both current and legacy built-ins before the custom-palette
-	// fallback. Per-theme palettes keep related surface shades distinct.
-	const builtin = resolveThemeModePalette(source, dark)
-	if (builtin) return builtin
-	const preset = { ...source }
-	const surface = (value) =>
-		fitThemeColor(value, !dark, (rgb) =>
-			dark ? themeLuminance(rgb) <= 0.06 : themeLuminance(rgb) >= 0.84,
-		)
-	for (const key of ['background-0', 'background-1', 'background-2']) {
-		if (source[key]) preset[key] = surface(source[key])
-	}
-	const backgrounds = ['background-0', 'background-1', 'background-2']
-		.map((key) => themeRGB(preset[key]))
-		.filter(Boolean)
-	if (!backgrounds.length) backgrounds.push(dark ? [22, 22, 22] : [255, 255, 255])
-	for (const [key, limit] of [
-		['text-0', 0.035],
-		['text-1', 0.065],
-		['text-2', 0.12],
-		['links', 0.18],
-	]) {
-		if (!source[key]) continue
-		preset[key] = fitThemeColor(
-			source[key],
-			dark,
-			(rgb) =>
-				(dark || themeLuminance(rgb) <= limit) &&
-				backgrounds.every((bg) => themeContrast(rgb, bg) >= (key === 'text-0' ? 7 : 4.5)),
-		)
-	}
-	const border = themeRGB(source.borders)
-	if (border) {
-		const min = dark ? 0.09 : 0.35,
-			max = dark ? 0.3 : 0.65
-		const brighten = themeLuminance(border) < min
-		preset.borders = fitThemeColor(source.borders, brighten, (rgb) =>
-			brighten ? themeLuminance(rgb) >= min : themeLuminance(rgb) <= max,
-		)
-	}
-	if (source.sidebar) {
-		// Only recolor solid/gradient colors. Protect url(...) contents, even
-		// when a filename or fragment happens to contain a hex color.
-		preset.sidebar = source.sidebar
-			.split(/(url\([^)]*\))/gi)
-			.map((part) =>
-				/^url\(/i.test(part)
-					? part
-					: part.replace(
-							/#[a-f\d]{8}\b|#[a-f\d]{6}\b|#[a-f\d]{3}\b/gi,
-							(hex) =>
-								surface(hex.length === 9 ? hex.slice(0, 7) : hex) +
-								(hex.length === 9 ? hex.slice(7) : ''),
-						),
-			)
-			.join('')
-		const stops =
-			preset.sidebar
-				.replace(/url\([^)]*\)/gi, '')
-				.match(/#[a-f\d]{8}\b|#[a-f\d]{6}\b|#[a-f\d]{3}\b/gi) || []
-		const sidebarBackgrounds = stops.map((hex) => {
-			const rgb = themeRGB(hex.length === 9 ? hex.slice(0, 7) : hex)
-			const alpha = hex.length === 9 ? parseInt(hex.slice(7), 16) / 255 : 1
-			// Worst-case image brightness beneath the existing overlay.
-			return rgb.map((c) => c * alpha + (dark ? 255 : 0) * (1 - alpha))
-		})
-		if (source['sidebar-text'] && sidebarBackgrounds.length) {
-			preset['sidebar-text'] = fitThemeColor(source['sidebar-text'], dark, (rgb) =>
-				sidebarBackgrounds.every((bg) => themeContrast(rgb, bg) >= 4.5),
-			)
-		}
-	}
-	return preset
+	return resolveThemeModePalette(options.dark_preset, dark)
 }
 
 function isDarkModeActive() {
-	if (!Object.keys(sourceThemeValues()).length) return false
+	if (!hasThemePalette(options.dark_preset)) return false
 	return usesSystemAppearance()
 		? window.matchMedia('(prefers-color-scheme: dark)').matches
 		: options.dark_mode === true
@@ -4116,7 +3926,7 @@ function usesSystemAppearance() {
 }
 
 function generateDarkModeCSS() {
-	if (!Object.keys(sourceThemeValues()).length) return ''
+	if (!hasThemePalette(options.dark_preset)) return ''
 	const render = (dark) => {
 		const preset = activeThemeValues(dark)
 		if (preset['background-2']) preset.buttons = preset['background-2']
@@ -4125,34 +3935,14 @@ function generateDarkModeCSS() {
 			link && themeContrast(link, [0, 0, 0]) > themeContrast(link, [255, 255, 255])
 				? '#000000'
 				: '#ffffff'
-		let block =
+		const block =
 			':root{\n' +
 			(link ? `    --bclink-text: ${linkText};\n` : '') +
 			Object.entries(preset)
 				.map(([key, value]) => `    --bc${key}: ${value};\n`)
 				.join('') +
-			'}\n'
-		const fullTheme = Object.keys(BC_LIGHT_DEFAULTS).every((key) =>
-			Object.hasOwn(preset, key),
-		)
-		// Partial themes still leave unset colors under Canvas's control.
-		block += DARKMODE_CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(
-			/([^{}]+)\{([^{}]*)\}/g,
-			(_, selectors, body) => {
-				const declarations = body
-					.split(';')
-					.filter((declaration) => {
-						const variables = [...declaration.matchAll(/var\(--bc([\w-]+)/g)]
-						return variables.length
-							? variables.every((match) =>
-									Object.hasOwn(preset, match[1] === 'link-text' ? 'links' : match[1]),
-								)
-							: fullTheme
-					})
-					.join(';')
-				return declarations.trim() ? selectors + '{' + declarations + '}' : ''
-			},
-		)
+			'}\n' +
+			DARKMODE_CSS
 		return block.replace(
 			/color-scheme: dark/g,
 			`color-scheme: ${dark ? 'dark' : 'light'}`,
@@ -4265,7 +4055,7 @@ function toggleDarkMode() {
 	// under this class so Canvas regains its native look.
 	document.documentElement.classList.toggle(
 		'canvasrefined-theme-active',
-		Object.keys(sourceThemeValues()).length > 0,
+		hasThemePalette(options.dark_preset),
 	)
 	// Reuse the existing #darkcss style if present (never create a duplicate), so a
 	// document_start dark-mode bootstrap and later updates stay on one element.
@@ -4283,7 +4073,7 @@ function toggleDarkMode() {
 	// current mode, and undo inline fixes when dark mode turns off.
 	teardownSubmissionTrayFixes()
 	if (darkOn) setupSubmissionTrayWatcher()
-	// Course titles are fitted to the card color, including live previews.
+	// Fit course title colors to the new card background.
 	updateCardContrast()
 	runiframeChecker()
 }
@@ -4310,9 +4100,9 @@ function runiframeChecker() {
 			/* Cross-origin or detached frame. */
 		}
 	}
-	// Existing editors must receive each live theme edit too.
+	// Update editors that are already open.
 	document.querySelectorAll('iframe').forEach(updateFrame)
-	if (!Object.keys(sourceThemeValues()).length) return
+	if (!hasThemePalette(options.dark_preset)) return
 	iframeObserver = new MutationObserver((mutations) => {
 		mutations.forEach((mutation) =>
 			mutation.addedNodes.forEach((node) => {
@@ -4760,10 +4550,8 @@ Dashboard grades
 // Map a percentage to a letter grade using the user's configurable GPA
 // calculator cutoffs (A+ down to F). Returns null when no grade is present.
 // Picks the letter with the HIGHEST cutoff the percent meets so the result
-// doesn't depend on the key order of the stored bounds object — theme imports
-// can reorder keys (e.g. alphabetically, where "A" precedes "A+"), which made
-// "+" grades unreachable and displayed e.g. 100% as "A". Cutoffs are coerced
-// with Number() so string values carried in by imported themes still match.
+// doesn't depend on the order of grades in storage. Convert older cutoffs
+// stored as strings before comparing them.
 function percentToLetterGrade(percent, courseId) {
 	if (typeof percent !== 'number') return null
 	return (

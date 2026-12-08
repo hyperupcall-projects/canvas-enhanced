@@ -83,15 +83,6 @@
 	"more_options": {
 		"message": "Mais opções"
 	},
-	"manual_customization": {
-		"message": "Personalização manual"
-	},
-	"background_colors": {
-		"message": "Fundo"
-	},
-	"text_colors": {
-		"message": "Texto"
-	},
 	"full_width": {
 		"message": "Painel de instrumentos de largura total"
 	},
@@ -130,90 +121,6 @@
 	},
 	"device_dark": {
 		"message": "Usar as configurações do modo escuro do dispositivo"
-	},
-	"presets": {
-		"message": "Predefinições"
-	},
-	"dark_lighter": {
-		"message": "Isqueiro"
-	},
-	"dark_light": {
-		"message": "Luz"
-	},
-	"dark_default": {
-		"message": "Padrão"
-	},
-	"dark_dark": {
-		"message": "Escuro"
-	},
-	"dark_darker": {
-		"message": "Mais escuro"
-	},
-	"dark_mint": {
-		"message": "Hortelã"
-	},
-	"dark_blue": {
-		"message": "Matiz Azul"
-	},
-	"dark_burn": {
-		"message": "Queimadura no globo ocular"
-	},
-	"dark_unicorn": {
-		"message": "Unicórnio"
-	},
-	"dark_lightmode": {
-		"message": "Modo de luz"
-	},
-	"dark_catppuccin": {
-		"message": "Catpuccina\n Por anjo"
-	},
-	"dark_sage": {
-		"message": "Sabia\n Por LivDoesDevStuf"
-	},
-	"dark_pink": {
-		"message": "Rosa\n Por Sayde"
-	},
-	"dark_coral": {
-		"message": "Coral\n Por Superchido"
-	},
-	"dp_sidebar_text": {
-		"message": "Texto da barra lateral"
-	},
-	"dp_sidebar": {
-		"message": "Barra lateral"
-	},
-	"radio_sidebar_solid": {
-		"message": "Sólido"
-	},
-	"radio_sidebar_gradient": {
-		"message": "Gradiente"
-	},
-	"radio_sidebar_image": {
-		"message": "Imagem"
-	},
-	"dp_background_0": {
-		"message": "Contexto principal"
-	},
-	"dp_background_1": {
-		"message": "Alt de fundo"
-	},
-	"dp_background_2": {
-		"message": "Antecedentes Outros"
-	},
-	"dp_borders": {
-		"message": "Fronteiras"
-	},
-	"dp_links": {
-		"message": "Ligações"
-	},
-	"dp_text_0": {
-		"message": "Texto principal"
-	},
-	"dp_text_1": {
-		"message": "Texto Outro"
-	},
-	"dp_text_2": {
-		"message": "Texto Alt"
 	},
 	"dark_mode_fixer": {
 		"message": "Corretor de modo escuro (Beta)"

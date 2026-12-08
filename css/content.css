@@ -1380,7 +1380,7 @@
 }
 
 /* Pure-inspired controls and surfaces, scoped to Canvas and our own UI.
-   Keep palette variables so custom themes and both appearances still apply.
+   Keep palette variables for both appearances.
    Rules that restyle Canvas itself are scoped to .canvasrefined-theme-active:
    selecting "No Theme" drops that class, so Canvas's native controls, inputs
    and cards come back instead of keeping the extension's styling. */

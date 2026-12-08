@@ -83,15 +83,6 @@
 	"more_options": {
 		"message": "Weitere Optionen"
 	},
-	"manual_customization": {
-		"message": "Manuelle Anpassung"
-	},
-	"background_colors": {
-		"message": "Hintergrund"
-	},
-	"text_colors": {
-		"message": "Text"
-	},
 	"full_width": {
 		"message": "Dashboard in voller Breite"
 	},
@@ -130,90 +121,6 @@
 	},
 	"device_dark": {
 		"message": "Dunkelmodus-Einstellungen des Geräts verwenden"
-	},
-	"presets": {
-		"message": "Voreinstellungen"
-	},
-	"dark_lighter": {
-		"message": "Feuerzeug"
-	},
-	"dark_light": {
-		"message": "Licht"
-	},
-	"dark_default": {
-		"message": "Standard"
-	},
-	"dark_dark": {
-		"message": "Dunkel"
-	},
-	"dark_darker": {
-		"message": "Dunkler"
-	},
-	"dark_mint": {
-		"message": "Minze"
-	},
-	"dark_blue": {
-		"message": "Blauer Farbton"
-	},
-	"dark_burn": {
-		"message": "Brennen im Augapfel"
-	},
-	"dark_unicorn": {
-		"message": "Einhorn"
-	},
-	"dark_lightmode": {
-		"message": "Lichtmodus"
-	},
-	"dark_catppuccin": {
-		"message": "Catppuccin\n Von Angel"
-	},
-	"dark_sage": {
-		"message": "Sabia\n Von LivDoesDevStuf"
-	},
-	"dark_pink": {
-		"message": "Pink\n Von Sayde"
-	},
-	"dark_coral": {
-		"message": "Koralle\n Von Superchido"
-	},
-	"dp_sidebar_text": {
-		"message": "Seitenleistentext"
-	},
-	"dp_sidebar": {
-		"message": "Seitenleiste"
-	},
-	"radio_sidebar_solid": {
-		"message": "Solide"
-	},
-	"radio_sidebar_gradient": {
-		"message": "Gradient"
-	},
-	"radio_sidebar_image": {
-		"message": "Bild"
-	},
-	"dp_background_0": {
-		"message": "Hintergrund Main"
-	},
-	"dp_background_1": {
-		"message": "Hintergrund Alt"
-	},
-	"dp_background_2": {
-		"message": "Hintergrund Sonstiges"
-	},
-	"dp_borders": {
-		"message": "Grenzen"
-	},
-	"dp_links": {
-		"message": "Links"
-	},
-	"dp_text_0": {
-		"message": "Text Haupt"
-	},
-	"dp_text_1": {
-		"message": "Text Andere"
-	},
-	"dp_text_2": {
-		"message": "Text Alt"
 	},
 	"dark_mode_fixer": {
 		"message": "Dunkelmodus-Fixer (Beta)"

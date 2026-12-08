@@ -9,7 +9,6 @@ Canvas LMS leaves much to be desired. The most popular extension providing addit
 - Themes
   - Great built-in themes
   - Has light/dark mode
-  - Add custom themes
 - Improved dashboard view
   - Shows course grades
   - Shhows overdue assignments shown for each class card

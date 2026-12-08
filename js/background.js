@@ -17,10 +17,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 chrome.runtime.onInstalled.addListener(function () {
 	let default_options = {
 		local: {
-			previous_colors: null,
 			errors: [],
-			saved_themes: {},
-			liked_themes: [],
 		},
 		sync: {
 			dark_preset: {
@@ -111,7 +108,6 @@ chrome.runtime.onInstalled.addListener(function () {
 			reminder_count: 1,
 			multi_remind: false,
 			id: '',
-			new_browser: null,
 			imageSize: 100,
 			cardMargin: 36,
 			cardWidth: 262,
@@ -119,7 +115,7 @@ chrome.runtime.onInstalled.addListener(function () {
 	}
 
 	const updateMsg =
-		'Canvas Enhanced was just updated!\nThis version added new themes and a new sorting function for themes.'
+		'Canvas Enhanced was just updated!\nThe Themes panel now offers built-in themes.'
 
 	// The Styles feature (custom fonts, custom CSS, custom backgrounds and the
 	// opacity/blur sliders) was removed. Its settings are no longer read by

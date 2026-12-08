@@ -83,15 +83,6 @@
 	"more_options": {
 		"message": "Fler alternativ"
 	},
-	"manual_customization": {
-		"message": "Manuell anpassning"
-	},
-	"background_colors": {
-		"message": "Bakgrund"
-	},
-	"text_colors": {
-		"message": "Text"
-	},
 	"full_width": {
 		"message": "Instrumentpanel i full bredd"
 	},
@@ -130,90 +121,6 @@
 	},
 	"device_dark": {
 		"message": "Använd inställningarna för enhetens mörka läge"
-	},
-	"presets": {
-		"message": "Förinställningar"
-	},
-	"dark_lighter": {
-		"message": "Tändare"
-	},
-	"dark_light": {
-		"message": "Ljus"
-	},
-	"dark_default": {
-		"message": "Standard"
-	},
-	"dark_dark": {
-		"message": "Mörk"
-	},
-	"dark_darker": {
-		"message": "Mörkare"
-	},
-	"dark_mint": {
-		"message": "Mynta"
-	},
-	"dark_blue": {
-		"message": "Blå nyans"
-	},
-	"dark_burn": {
-		"message": "Bränna ögongloben"
-	},
-	"dark_unicorn": {
-		"message": "Enhörning"
-	},
-	"dark_lightmode": {
-		"message": "Ljusläge"
-	},
-	"dark_catppuccin": {
-		"message": "Catppuccin\n Av Angel"
-	},
-	"dark_sage": {
-		"message": "Sabia\n Av LivDoesDevStuf"
-	},
-	"dark_pink": {
-		"message": "Rosa\n Av Sayde"
-	},
-	"dark_coral": {
-		"message": "Korall\n Av Superchido"
-	},
-	"dp_sidebar_text": {
-		"message": "Sidofältstext"
-	},
-	"dp_sidebar": {
-		"message": "Sidofält"
-	},
-	"radio_sidebar_solid": {
-		"message": "Fast"
-	},
-	"radio_sidebar_gradient": {
-		"message": "Lutning"
-	},
-	"radio_sidebar_image": {
-		"message": "Bild"
-	},
-	"dp_background_0": {
-		"message": "Bakgrund Huvud"
-	},
-	"dp_background_1": {
-		"message": "Bakgrund Alt"
-	},
-	"dp_background_2": {
-		"message": "Bakgrund Annat"
-	},
-	"dp_borders": {
-		"message": "Gränser"
-	},
-	"dp_links": {
-		"message": "Länkar"
-	},
-	"dp_text_0": {
-		"message": "Ordalydelse huvudsaklig"
-	},
-	"dp_text_1": {
-		"message": "Text Annat"
-	},
-	"dp_text_2": {
-		"message": "Text Alt"
 	},
 	"dark_mode_fixer": {
 		"message": "Mörk Läge Fixare (Beta)"

@@ -1335,23 +1335,53 @@ for (const theme of themes) {
 		...(legacyThemePalettes[theme.title] || []).map(toPalette),
 	]
 	theme.preview = themePhotoURL(theme.photos[0], 480)
-	// Applying a theme saves these settings; dark_preset identifies the theme.
-	theme.exports = {
-		disable_color_overlay: true,
-		gradient_cards: false,
-		card_colors: theme.card_colors,
-		custom_cards: theme.photos.map((id) => themePhotoURL(id)),
-		dark_preset: theme.modePalettes[1],
-	}
+}
+
+// Default colors for Light and Dark appearances.
+const defaultThemePalettes = [
+	{
+		'background-0': '#ededed',
+		'background-1': '#ededed',
+		'background-2': '#ededed',
+		borders: '#a0a0a0',
+		'text-0': '#343434',
+		'text-1': '#484848',
+		'text-2': '#616161',
+		links: '#317389',
+		sidebar: '#ededed',
+		'sidebar-text': '#6b6b6b',
+	},
+	{
+		'background-0': '#161616',
+		'background-1': '#1e1e1e',
+		'background-2': '#262626',
+		borders: '#555555',
+		'text-0': '#f5f5f5',
+		'text-1': '#e2e2e2',
+		'text-2': '#ababab',
+		links: '#56Caf0',
+		sidebar: '#1e1e1e',
+		'sidebar-text': '#f5f5f5',
+	},
+]
+
+function hasThemePalette(preset) {
+	return themePaletteKeys.some(
+		(key) => typeof preset?.[key] === 'string' && preset[key].trim() !== '',
+	)
 }
 
 function resolveThemeModePalette(preset, dark) {
+	if (!hasThemePalette(preset)) return {}
 	const theme = themes.find((theme) =>
 		theme.lookupPalettes.some((candidate) =>
 			themePaletteKeys.every(
-				(key) => preset[key]?.toLowerCase() === candidate[key]?.toLowerCase(),
+				(key) =>
+					typeof preset[key] === 'string' &&
+					preset[key].toLowerCase() === candidate[key].toLowerCase(),
 			),
 		),
 	)
-	return theme ? { ...theme.modePalettes[dark ? 1 : 0] } : null
+	const palettes = theme?.modePalettes ?? defaultThemePalettes
+	return { ...palettes[dark ? 1 : 0] }
 }

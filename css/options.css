@@ -20,13 +20,6 @@ p {
 	align-items: center;
 	font-size: 15px;
 }
-#updateCSS {
-	border: 1px solid #8dd28d;
-	background: #8dd28d24;
-}
-#updateCSS:hover {
-	background: #8dd28d24;
-}
 .container {
 	flex: 600px;
 	border-radius: 2px;

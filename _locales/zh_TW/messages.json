@@ -83,15 +83,6 @@
 	"more_options": {
 		"message": "更多选择"
 	},
-	"manual_customization": {
-		"message": "手动定制"
-	},
-	"background_colors": {
-		"message": "背景"
-	},
-	"text_colors": {
-		"message": "文本"
-	},
 	"full_width": {
 		"message": "仪表板全宽"
 	},
@@ -130,90 +121,6 @@
 	},
 	"device_dark": {
 		"message": "使用设备暗色模式设置"
-	},
-	"presets": {
-		"message": "预设值"
-	},
-	"dark_lighter": {
-		"message": "灯光"
-	},
-	"dark_light": {
-		"message": "亮色的"
-	},
-	"dark_default": {
-		"message": "默认设置"
-	},
-	"dark_dark": {
-		"message": "深色"
-	},
-	"dark_darker": {
-		"message": "较暗的"
-	},
-	"dark_mint": {
-		"message": "分钟数"
-	},
-	"dark_blue": {
-		"message": "蓝色调"
-	},
-	"dark_burn": {
-		"message": "眼球烧伤"
-	},
-	"dark_unicorn": {
-		"message": "独角兽人"
-	},
-	"dark_lightmode": {
-		"message": "浅色模式"
-	},
-	"dark_catppuccin": {
-		"message": "卡普布辛\n 由天使"
-	},
-	"dark_sage": {
-		"message": "萨比亚\n 通过 LivDoesDevStuf"
-	},
-	"dark_pink": {
-		"message": "粉色的\n 通过赛德"
-	},
-	"dark_coral": {
-		"message": "珊瑚\n 通过 超级奇多"
-	},
-	"dp_sidebar_text": {
-		"message": "侧边栏文本"
-	},
-	"dp_sidebar": {
-		"message": "侧边栏"
-	},
-	"radio_sidebar_solid": {
-		"message": "坚硬的"
-	},
-	"radio_sidebar_gradient": {
-		"message": "渐变"
-	},
-	"radio_sidebar_image": {
-		"message": "图片"
-	},
-	"dp_background_0": {
-		"message": "主要背景"
-	},
-	"dp_background_1": {
-		"message": "背景Alt"
-	},
-	"dp_background_2": {
-		"message": "其它背景"
-	},
-	"dp_borders": {
-		"message": "边框"
-	},
-	"dp_links": {
-		"message": "链接"
-	},
-	"dp_text_0": {
-		"message": "主要文本"
-	},
-	"dp_text_1": {
-		"message": "其它文本"
-	},
-	"dp_text_2": {
-		"message": "文本Alt"
 	},
 	"dark_mode_fixer": {
 		"message": "深色模式修复程序 (测试版)"
